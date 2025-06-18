@@ -39,6 +39,10 @@ This document outlines the architecture and implementation details for the first
 
 </details>
 
+
+
+
+
 <details>
 <summary><strong>Version 1.1</strong> – History + Personalized Feedback</summary>
 
@@ -91,5 +95,64 @@ This version adds intelligent feedback via translation history analysis. It intr
 - Analysis is only available after 3+ saved translations
 - API key placeholders remain (`apiKey = ""`) and should be replaced for deployment
 - Schema ensures consistent Gemini output, suitable for future export (e.g., Anki, CSV)
+
+</details>
+
+
+
+
+
+<details>
+<summary><strong>Version 1.2</strong> – Light/Dark Mode & Theme Persistence</summary>
+
+### 1. Overview
+
+This version introduces a polished **light/dark mode toggle**, enhancing accessibility and user comfort. It includes both automatic detection and manual override, with theme preferences stored persistently via `localStorage`.
+
+### 2. Key Additions
+
+- **Auto-Detection**:
+  - On first visit, checks `localStorage` for a saved theme.
+  - If none found, uses system-level `prefers-color-scheme`.
+  - Applies `dark` class to `<html>` if dark mode is active.
+
+- **Manual Toggle Button**:
+  - Located in the top-right corner of the page header.
+  - Switches between sun/moon icons based on current theme.
+  - Saves user preference to `localStorage` for consistent experience across sessions.
+
+- **Visual Feedback**:
+  - The toggle button uses Tailwind classes for hover and focus.
+  - Icon state updates via `.classList.toggle('hidden', ...)` logic.
+  - Feedback is immediate and persistent across reloads.
+
+### 3. Styling Fixes
+
+- `.card` components now fully respect the theme toggle:
+  - Removed hardcoded `background-color` from `.card` CSS.
+  - Cards and containers now rely on Tailwind `dark:` utility classes for theming.
+  - This ensures consistent visual contrast and readability in both themes.
+
+- Example class usage for themed elements:
+  ```html
+  <div class="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100">
+  ```
+
+- Tailwind variants handle:
+  - Background color
+  - Text color
+  - Border styling
+  - Hover and focus states
+
+> ⚠️ **Known Bug**: Only the `.card` components fully respond to dark mode. Some outer containers still rely on Tailwind classes that haven't been consistently applied (e.g., root backgrounds, borders, or inherited styles). Full theming requires auditing all elements for `dark:` variants.
+
+### 4. Script Changes
+
+- Theme logic lives at the top of the `<head>` to prevent Flash of Unstyled Content (FOUC).
+- Key functions:
+  - `applyTheme(theme)` — applies/removes the `dark` class
+  - `updateThemeIcon(theme)` — updates icon display
+  - `handleThemeToggle()` — toggles the theme and saves it
+- Theme initialization script executes immediately on load.
 
 </details>
