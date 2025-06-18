@@ -162,7 +162,7 @@ This version introduces a polished **light/dark mode toggle**, enhancing accessi
 
 
 <details>
-<summary><strong>Version 1.2.1</strong> – Dark Mode Support & Authentication Bug Fix</summary>
+<summary><strong>Version 1.2.1</strong> – Authentication Bug Fix</summary>
 
 ### 1. Overview
 
@@ -182,7 +182,7 @@ This patch fixes a critical 401 authentication error occurring when translations
 
 ### 4. Known Issues
 
-- **UI Theming Bug:** Despite implementing dark mode styles, the theme toggle only changes the background color of the translation cards correctly. Other elements (buttons, backgrounds, text) do not fully update in the current version.  
+- **UI Theming Bug:** Despite implementing dark mode styles, the theme toggle only changes the background color of the translation cards correctly. Other elements (buttons, backgrounds, text) still do not fully update in the current version.  
 - Future versions should address this to ensure consistent theming across all UI components.
 
 ---
