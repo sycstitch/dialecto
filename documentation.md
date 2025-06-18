@@ -156,3 +156,37 @@ This version introduces a polished **light/dark mode toggle**, enhancing accessi
 - Theme initialization script executes immediately on load.
 
 </details>
+
+
+
+
+
+<details>
+<summary><strong>Version 1.2.1</strong> – Dark Mode Support & Authentication Bug Fix</summary>
+
+### 1. Overview
+
+This patch fixes a critical 401 authentication error occurring when translations are attempted before the user is authenticated.
+
+### 2. Authentication Fix for 401 Errors
+  - Guard added to `handleTranslation()` to ensure translation requests are only made once user authentication is complete  
+  - Improved error handling in `handleTranslation()` to provide clearer messages for 401 and other API errors  
+  - Firebase `onAuthStateChanged` is used to manage sign-in state and start Firestore listeners only after authentication
+
+### 3. Implementation Details
+
+- Translation button disables and shows a loading spinner during API calls  
+- Translations saved to Firestore under authenticated user ID  
+- Real-time Firestore listener updates translation count for enabling/disabling analysis button  
+- Analysis feature remains unchanged but is only usable after minimum translation threshold  
+
+### 4. Known Issues
+
+- **UI Theming Bug:** Despite implementing dark mode styles, the theme toggle only changes the background color of the translation cards correctly. Other elements (buttons, backgrounds, text) do not fully update in the current version.  
+- Future versions should address this to ensure consistent theming across all UI components.
+
+---
+
+**Note:** API keys remain placeholders (`apiKey = ""`). Deployers must provide valid keys to enable translation and analysis features.
+
+</details>

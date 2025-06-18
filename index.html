@@ -276,6 +276,12 @@
 
         // --- Core Translation Logic ---
         async function handleTranslation() {
+            // Guard against running translation before user is authenticated
+            if (!userId) {
+                showMessage("Authentication is initializing. Please wait a moment and try again.");
+                return;
+            }
+
             const textToTranslate = ui.sourceText.value.trim();
             const fromLanguage = ui.sourceLang.value;
             const toLanguage = ui.targetLang.value;
@@ -310,7 +316,13 @@
 
             } catch (error) {
                 console.error("Translation Error:", error);
-                showMessage(error.message);
+                let userMessage = "Failed to get translation. Please try again later.";
+                if (error.message.includes("401")) {
+                    userMessage = "There was an authentication issue with the translation service. Please refresh the page and try again.";
+                } else if (error.message.includes("API request failed")) {
+                    userMessage = "The translation service is currently unavailable. Please try again later.";
+                }
+                showMessage(userMessage);
                 ui.targetText.innerText = "Error: Could not retrieve translation.";
             } finally {
                 setLoadingState(false);
@@ -340,7 +352,7 @@
 
         // --- History Analysis Logic ---
         async function handleHistoryAnalysis() {
-            if (!db || !userId) return showMessage("History feature is not available.");
+            if (!db || !userId) return showMessage("History feature is not available. Please wait for authentication to complete.");
 
             ui.analysisLoading.classList.remove('hidden');
             ui.analysisResults.innerHTML = '';
