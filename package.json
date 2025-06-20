@@ -1,0 +1,13 @@
+{
+  "name": "dialecto",
+  "version": "1.0.0",
+  "description": "LLM Two Way Translator",
+  "scripts": {
+    "start": "firebase emulators:start --only hosting",
+    "build": "echo 'No build step required, skipping...'",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "firebase": "^10.12.2"
+  }
+}
