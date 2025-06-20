@@ -7,7 +7,7 @@ Run the app.
 
 to-dos:
 - grab gemini api key
-- create firebase rules, particularly for the api key
+- create firestore rules, particularly for the api key
 
 i  Action required: Visit this URL to revoke authorization for the Firebase CLI GitHub OAuth App:
 https://github.com/settings/connections/applications/89cf50f02ac6aaed3484

@@ -182,3 +182,35 @@ firebase init
 ```bash
 firebase deploy
 ```
+
+
+#### Trying to access the site -> Site Not Found
+explanation:
+There are a few potential reasons:
+- You haven't deployed an app yet.
+- You may have deployed an empty directory.
+- This is a custom domain, but we haven't finished setting it up yet.
+
+in our case, it's the former. i did the github actions ci/cd pipeline on a separate branch from main, and main is where the live site draws from. The command docker-compose up only starts the emulators on the local machine. The local emulators and the live website are two completely separate environments.
+
+solution:
+The GitHub Actions CI/CD pipeline you configured will handle this. To make your live site work, you need to:
+1. Make sure all your latest code is pushed to a feature branch on GitHub.
+2. Open a Pull Request for that branch.
+3. Merge the Pull Request into your main branch.
+
+
+### github
+#### github actions - failed pipeline
+error: npm ERR! Missing script: "build"
+
+explanation:
+- What it means: Your GitHub Action workflow is running the command npm ci && npm run build as you instructed. It successfully ran npm ci, but when it tried to run npm run build, it looked inside your package.json file and could not find a script named "build".
+- Why it happened: When we set up the action, we accepted the default command, which is a very common convention for web projects. However, a default package.json file doesn't automatically include a "build" script. You have to define what that command actually does.
+
+solution: You need to edit your package.json file to tell it what to do when npm run build is called.
+- as of rn, project structure is simple, so a placeholder build script will do.
+
+1. On your local machine, open your package.json file.
+2. In the "scripts" section, add a new line for the "build" script. We'll just have it echo (print) a message.
+  - Ex line: `"build": "echo 'No build step required, skipping...'"`
