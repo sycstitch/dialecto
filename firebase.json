@@ -3,9 +3,14 @@
     "public": "public",
     "ignore": [
       "firebase.json",
-      "config.js",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
     ]
   },
   "emulators": {
@@ -20,6 +25,11 @@
     "auth": {
       "port": 9099,
       "host": "0.0.0.0"
-    }
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
   }
 }
