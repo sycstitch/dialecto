@@ -215,6 +215,14 @@ solution: You need to edit your package.json file to tell it what to do when npm
 2. In the "scripts" section, add a new line for the "build" script. We'll just have it echo (print) a message.
   - Ex line: `"build": "echo 'No build step required, skipping...'"`
 
+### git
+#### Committing is not possible because you have unmerged files.
+
+explanation: 
+
+solution:
+
+
 ### dialecto site
 #### first opening the site
 error: Could not authenticate. History will not be saved.
