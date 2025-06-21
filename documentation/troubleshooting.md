@@ -214,3 +214,9 @@ solution: You need to edit your package.json file to tell it what to do when npm
 1. On your local machine, open your package.json file.
 2. In the "scripts" section, add a new line for the "build" script. We'll just have it echo (print) a message.
   - Ex line: `"build": "echo 'No build step required, skipping...'"`
+
+### dialecto site
+#### first opening the site
+error: Could not authenticate. History will not be saved.
+
+possible solution: bc i still don't have the gemini api key?
