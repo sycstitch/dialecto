@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "firebase": "^10.12.2"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.8.0"
   }
 }

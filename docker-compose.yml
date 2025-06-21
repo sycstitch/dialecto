@@ -1,13 +1,16 @@
+# docker-compose.yml
 services:
   firebase:
+    # Tells Compose to build the image from the Dockerfile in the current directory
     build: .
+    # A friendly name for your running container
     container_name: dialecto
+    # Maps ports from your Mac (host) to the container
     ports:
       - "5000:5000"  # Hosting
       - "8080:8080"  # Firestore
       - "9099:9099"  # Auth
-      - "4000:4000"  # Emulator UI (optional, but nice to have)
+      - "4000:4000"  # Emulator UI
+    # Creates a live sync between your project folder and the /app folder inside the container
     volumes:
       - .:/app
-    working_dir: /app
-    command: ["firebase", "emulators:start"]
