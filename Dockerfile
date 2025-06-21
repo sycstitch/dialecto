@@ -1,24 +1,26 @@
-# Use official Node.js image
+# Use an official Node.js runtime as a parent image
 FROM node:20-alpine
 
-# Set the working directory
+# Set the working directory to /app INSIDE the container
 WORKDIR /app
 
-# Install Java - REQUIRED by Firestore Auth Emulators
+# Install Java, which the Firebase Emulators need
 RUN apk add --no-cache openjdk17-jre
 
-# Copy package files and install Node.js dependencies
+# Copy package.json and package-lock.json first to leverage Docker's layer cache
+# This is a key optimization step.
 COPY package*.json ./
-RUN npm install
 
-# Copy the rest of the application code
+# Install app dependencies using the clean and reliable 'ci' command.
+# This installs all dependencies, including firebase-tools, into ./node_modules
+RUN npm ci
+
+# Copy the rest of your application's source code into the container
 COPY . .
 
-# Install Firebase tools globally inside the container to execute the CMD and run application
-RUN npm install -g firebase-tools
+# Expose the ports for documentation purposes. The actual mapping is in docker-compose.yml.
+EXPOSE 4000 5000 8080 9099
 
-# Expose the ports used by the emulators
-EXPOSE 5000 8080 9099
-
-# Command to start the Firebase emulators when the container starts
+# The default command to run when the container starts.
+# It will use the 'firebase-tools' installed in ./node_modules/.bin
 CMD ["firebase", "emulators:start"]

@@ -4,10 +4,13 @@
   "description": "LLM Two Way Translator",
   "scripts": {
     "start": "firebase emulators:start --only hosting",
-    "build": "echo 'No build step required, skipping...'",
+    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
     "firebase": "^10.12.2"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.8.0"
   }
 }
