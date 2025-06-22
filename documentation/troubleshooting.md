@@ -1,4 +1,4 @@
-### running docker container
+### docker: running docker container
 #### port :5000 already in use (mac users)
 error:
 ```bash
@@ -8,223 +8,254 @@ Run 'docker run --help' for more information
 
 determine is this solution is for you:
 - check what service is using the port:
-  ```bash
-  lsof -i :5000
-  ```
+  ```bash
+  lsof -i :5000
+  ```
 - result:
-  ```bash
-  COMMAND    PID         USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-  ControlCe 1170 willi.wonkah   10u  IPv4 0xde6b54db13dc672f      0t0  TCP *:commplex-main (LISTEN)
-  ControlCe 1170 willi.wonkah   11u  IPv6 0x9d066be07464c448      0t0  TCP *:commplex-main (LISTEN)
-  ```
+  ```bash
+  COMMAND    PID         USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+  ControlCe 1170 willi.wonkah   10u  IPv4 0xde6b54db13dc672f      0t0  TCP *:commplex-main (LISTEN)
+  ControlCe 1170 willi.wonkah   11u  IPv6 0x9d066be07464c448      0t0  TCP *:commplex-main (LISTEN)
+  ```
 
 solution: [turn off `Airplay Receiver`](https://stackoverflow.com/questions/69868760/m1-mac-process-keeps-autogenerating-and-locks-my-port)
 
 #### unknown option --flag
 error: `unknown option '--host'`
 
-explanation: the `firebase emulators:start` command doesn't accept a `--host` flag. The `--host` option applies to `firebase serve`, but not to `emulators:start`.
+explanation: the `firebase emulators:start` command doesn't accept a `--host` flag. The `--host` option applies to `firebase serve`, but not to `emulators:start`. The host for emulators should be configured in `firebase.json`.
 
-solutions: 
+solutions: 
 (1) [our case] you're using other firebase emulators, local versions of firebase services (e.g., authentication, firestore, hosting)
 --> stick with firebase emulator + bind to all iPv4 interfaces
 1. update `firebase.json` with the firebase services you're using
-  ```json
-  {
-    "hosting": {
-      "public": "public",
-      "ignore": [
-        "firebase.json",
-        "config.js",
-        "**/.*",
-        "**/node_modules/**"
-      ]
-    },
-    "emulators": {
-      "hosting": {
-        "port": 5000,
-        "host": "0.0.0.0"
-      },
-      "functions": {
-        "port": 5001,
-        "host": "0.0.0.0"
-      },
-      // Add other services as needed
-    }
-  }
-  ```
+  ```json
+  {
+    "emulators": {
+      "hosting": {
+        "port": 5000,
+        "host": "0.0.0.0"
+      },
+      // ... other emulators
+    }
+  }
+  ```
 2. update the CMD line in `Dockerfile`
-  - include all emulators manually: `CMD ["firebase", "emulators:start", "--only", "hosting,functions,firestore"]`
-  OR
-  - draw from `firebase.json`: `CMD ["firebase", "emulators:start"]`
+  - `CMD ["firebase", "emulators:start"]`
 
 (2) [alternative] you're just serving static content (/public), serving locally
 --> use `firebase serve` instead
 1. update the CMD line in `Dockerfile`
-  ```dockerfile
-  CMD ["firebase", "serve", "--only", "hosting", "--host", "0.0.0.0"]
-  ```
+  ```dockerfile
+  CMD ["firebase", "serve", "--only", "hosting", "--host", "0.0.0.0"]
+  ```
 
 
 #### java is not in the path of the container
-error: 
-`Could not spawn `java -version`. Please make sure Java is installed and on your system PATH.`
+error: 
+`Could not spawn \`java -version\`. Please make sure Java is installed and on your system PATH.`
 
-explanation: Firebase needs Java for Firestore Auth Emulator but it’s missing in the Node Alpine image. (containers are separate environments from the host, so being in your host's path won't affect the container.)
+explanation: Firebase needs Java for the Firestore and Auth Emulators but it’s missing in the minimal Node Alpine image. Containers are separate environments from the host, so Java on your host machine won't affect the container.
 
-solution: 
-1. add the following to the Dockerfile before the CMD line
+solution: 
+1. add the following to the `Dockerfile`:
 ```dockerfile
 RUN apk add --no-cache openjdk17-jre
 ```
-2. builds images and run containers.
-- run these two commands: `docker-compose build` (to rebuild the image) & `docker-compose up` (run the container)
-- or this to do both: `docker-compose up --build`
+2. Rebuild the image for the change to take effect:
+```bash
+docker-compose up --build
+```
+
+#### 
 
 
 ### firebase errors
-#### trying to authenticate the CLI with `firebase login`
-##### zsh: command not found: firebase
-explanation: the docker container has its own firebase-tools installation just to run the application, while the host needs one too to manage the project, authenticate you, and interact with the cloud.
+#### zsh: command not found: firebase
+error: `zsh: command not found: firebase` when running `firebase login`
 
-solution: install firebase-tools on your host machine, then authenticate the CLI.
+explanation: The Docker container has its own `firebase-tools` installation just to run the application. The host machine (your computer) needs its own separate installation to manage the project, authenticate you, and interact with the cloud.
 
-
-#### install firebase-tools (particularly on host)
-
-error:
-```bash
-❯ npm install -g firebase-tools
-npm warn EBADENGINE Unsupported engine {
-npm warn EBADENGINE   package: 'superstatic@9.2.0',
-npm warn EBADENGINE   required: { node: '18 || 20 || 22' },
-npm warn EBADENGINE   current: { node: 'v24.2.0', npm: '11.3.0' }
-npm warn EBADENGINE }
-```
-
-output explanation:
-  - the "engine" is your runtime environment, which is Node.js. so your current version of Node.js is not officially supported by a package it's trying to install. in this case, the package is `superstatic@9.2.0`, a static web server that powers the Firebase Hosting emulator. as of june 2025, node.js v24 was just released this month, but `superstatic@9.2.0` was designed for and tested on Node.js versions 18, 20, or 22. These are the current LTS (Long-Term Support) versions, which are considered the most stable and are recommended for most development and production environments. the package maintainer hasn't tested their code against new major version yet.
-
-solutions:
-(1) [probably fine?] do nothing.
-Since this is just a warning and the installation succeeded, you can probably proceed without issues. firebase-tools is a high-quality package, and it's very likely to work correctly. The warning will disappear on its own when you run npm install -g firebase-tools in the future, after the superstatic package gets updated.
-
-
-(2) [recommended] use a node version manager (nvm)
-- Provides maximum stability & allows you to easily install and switch between different versions of Node.js.
-
-1. install nvm
-```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-```
-*(You will need to close and reopen your terminal after installation.)*
-
-2. install an LTS Version.
-```bash
-nvm install 22
-```
-
-3. use the LTS Version.
-```bash
-nvm use 22
-```
-
-4. Re-install firebase-tools. Now, when you run the install command again, you won't see the warning.
+solution: Install `firebase-tools` globally on your host machine.
 ```bash
 npm install -g firebase-tools
 ```
 
+#### Unsupported engine on npm install
+error:
+```bash
+npm warn EBADENGINE Unsupported engine { ... }
+```
 
-#### Cannot start the Authentication Emulator without a project
-error: 
-`dialecto | Error: Cannot start the Authentication Emulator without a project: run 'firebase init' or provide the --project flag`
+explanation:
+This warning appears when you are using a very new version of Node.js that a dependency of `firebase-tools` has not yet officially declared support for. It is just a warning, and the installation will likely work correctly.
 
-explanation: 
-The Firebase Emulator needs to know which Firebase project it's supposed to be emulating. It gets this information from configuration files that are created when you run firebase init. Your container is exiting because it can't find these configuration files. `firebase init` is a one-time setup command that you run on your host machine (your Mac) inside your project folder.
+solutions:
+(1) **[Do Nothing]** If the install succeeds, you can probably proceed without issues.
+(2) **[Recommended]** Use a Node Version Manager (nvm) to switch to a stable, Long-Term Support (LTS) version of Node (e.g., 22, 20, 18).
+```bash
+# Install nvm
+curl -o- [https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh](https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh) | bash
+# Close and reopen terminal
+nvm install 22
+nvm use 22
+npm install -g firebase-tools
+```
 
-It creates the essential configuration files:
-- `firebase.json`: You already have this. It defines your emulator settings, hosting rules, etc.
-- `.firebaserc`: This is the missing piece. This file links your local folder to a specific Firebase Project ID on your Google account.
+#### Cannot start Emulator without a project
+error: 
+`Error: Cannot start the Authentication Emulator without a project: run 'firebase init' or provide the --project flag`
+
+explanation: 
+The Firebase Emulators inside the container need to know which Firebase project they are supposed to be emulating. This is defined in a `.firebaserc` file, which is created by the `firebase init` command. This is a one-time setup step per project on your host machine.
 
 solution:
-1. Initialize Firebase in Your Project Folder (on your Mac)
-- Open your terminal on your Mac (not in Docker).
-- cd into your project directory.
-- Run the command:
-  ```bash
-  firebase init
+1. Run `firebase init` from your project directory on your host machine.
+2. Follow the prompts:
+    - Choose **"Use an existing project"** and select your project from the list.
+    - Select the features you need (e.g., Hosting, Emulators).
+    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
+3. This will create a `.firebaserc` file that links your folder to your Firebase project ID.
+4. Rebuild your Docker image so this new file is copied into the container.
+  ```bash
+  docker-compose up --build
+  ```
+
+#### Live Site Not Found
+error: Visiting the live URL (e.g., `your-project.web.app`) shows a "Site Not Found" page.
+
+explanation:
+This is expected if you haven't deployed yet. The `docker-compose up` command only starts the emulators on your **local machine**. It does not deploy your site to the internet. Your live URL will only work after you have successfully deployed your code to Firebase's servers.
+
+solution:
+With a CI/CD pipeline set up, the solution is to merge your changes to the main branch.
+1. Push your feature branch to GitHub.
+2. Open a Pull Request.
+3. Get the checks to pass.
+4. **Merge the Pull Request.** The merge will trigger the GitHub Action that deploys your site to the live URL.
+
+### github & git
+#### Checks failed during Pull Request
+error: `npm ERR! Missing script: "build"` followed by `Error: Process completed with exit code 1.`
+
+explanation:
+The GitHub Action workflow is configured to run `npm ci && npm run build`. This error means that when `npm` looked inside your `package.json`, it could not find a script with the name `"build"`. You must define what this command does.
+
+solution:
+Add a `"build"` script to the `"scripts"` section of your `package.json` file.
+* **If you have no build step (simple static site):** A placeholder script is sufficient.
+  ```json
+  "scripts": {
+    "build": "echo 'No build step required. Skipping...'"
+  }
   ```
-- It will ask you a series of questions.
-  - When it asks "Please select an option", choose "Use an existing project" and select the Firebase project you want to work with from the list.
-  - When it asks what features you want to set up, make sure you select at least Emulators.
-  - This will create a .firebaserc file in your directory. It will look something like this:
-    ```json
-    {
-      "projects": {
-        "default": "your-firebase-project-id"
-      }
-    }
+* **If you need to inject secrets (like an API key):** The build script needs to perform an action. This example creates a `config.js` file using a secret from the CI environment.
+  ```json
+  "scripts": {
+    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
+  }
+  ```
+After adding the script, commit and push the `package.json` changes to your branch. The GitHub Action will re-run automatically.
+
+#### Merge Conflicts During Pull Request
+error: The GitHub UI shows `This branch has conflicts that must be resolved` and the merge button is grayed out.
+
+explanation:
+This is a normal part of using Git. It happens when two branches (e.g., `main` and your feature branch) have made different changes to the same lines of the same file. Git doesn't know which change is correct, so it stops and asks a human to resolve the dispute. This commonly happens when your feature branch is based on an old version of the `main` branch.
+
+solution:
+Resolve the conflicts on your local machine, where you have better tools.
+1.  **Commit any current work** on your branch: `git add .` and `git commit -m "wip: saving before merge"`.
+2.  **Get the latest `main` branch:**
+    ```bash
+    git checkout main
+    git pull origin main
     ```
-2. Rebuild and Run Your Docker Container
-- (so that `.firebaserc` file gets copied into it.)
-- Run the same command you ran before. The --build flag is essential.
-  ```bash
-  docker-compose up --build
-  ```
+3.  **Go back to your branch and start the merge:**
+    ```bash
+    git checkout your-feature-branch-name
+    git merge main
+    ```
+4.  **Resolve Conflicts in VS Code:** Your terminal will now show an error. Open the project in VS Code. It will highlight the conflicting files.
+    - Open each conflicting file.
+    - Use the `Accept Current`, `Accept Incoming`, or `Accept Both` buttons provided by the editor for each conflict block. Manually edit the file if necessary to create the final correct version.
+    - When a file is perfect, save it.
+5.  **Mark as Resolved:** After fixing a file, you must tell Git it's resolved by staging it.
+    ```bash
+    git add .
+    ```
+    > Note
+      - In VSCode UI, you’ll see a section called “Merge Changes” (these are the files with conflicts you just fixed).
+      - You need to git add each of these files (or use your editor’s “Stage” button) to mark them as resolved.
+      - Once you do this, they’ll move from “Merge Changes” to “Staged Changes.”
+      - Only then can you commit and finish the merge.
+      - Quick definitions:
+        - Merge Changes: Files with conflicts that need to be resolved and staged before you can commit.
+        - Staged Changes: Files that are ready to be committed (including resolved conflicts).
+        - Changes: Files you’ve edited but haven’t staged yet.
+6.  **Finalize the Merge:** Run `git commit`. A text editor will open with a default merge message. Simply save and close the editor to finalize the commit.
+    - at this stage, committing with a custom message will throw the error: `fatal: cannot do a partial commit during a merge.`, so stick to the default.
+7.  **Push the Fix:** Push your now-resolved branch to GitHub.
+    ```bash
+    git push
+    ```
+    The conflict warning on the Pull Request will disappear.
 
-in the future, before building and running the container, run these 3 commands:
-```bash
-firebase login
-```
-```bash
-firebase init
-```
-```bash
-firebase deploy
-```
+#### remote url didn't change on local machine
+explanation: if you change the name of the github repo, it doesn't change on the local machine.
 
+solution: 
+1. update url: 
+    ```bash
+    git remote set-url origin https://...
+    ```
 
-#### Trying to access the site -> Site Not Found
+2. check it worked:
+    ```bash
+    git remote -v
+    ```
+
+#### deleting local and remote branches
+explanation: When you delete a branch on your machine, it’s just gone from your local repo. The remote (e.g., GitHub) still has it until you explicitly delete it there. Git doesn’t assume you want to clean up everywhere—because, you know, safety.
+
+solution:  
+1. **Delete local branch:**  
+    ```bash
+    git branch -D branch-name
+    ```
+    or all at once:
+    ```bash
+    git branch | grep -v "main" | xargs git branch -D
+    ```
+2. **Delete remote branch:**  
+    ```bash
+    git push origin --delete branch-name
+    ```
+3. **Prune stale remote-tracking branches (helps when still present in vscode):**  
+    ```bash
+    git fetch --prune
+    ```
+
+### dialecto site (check)
+#### Could not authenticate. History will not be saved.
+error: A custom error message appears on the live or preview site, indicating a failure to connect to a service like an AI/LLM API.
+
 explanation:
-There are a few potential reasons:
-- You haven't deployed an app yet.
-- You may have deployed an empty directory.
-- This is a custom domain, but we haven't finished setting it up yet.
-
-in our case, it's the former. i did the github actions ci/cd pipeline on a separate branch from main, and main is where the live site draws from. The command docker-compose up only starts the emulators on the local machine. The local emulators and the live website are two completely separate environments.
+**possibly not the correct solution - this was implemented but did not solve the problem. possibly the firebase api key?**
+This is an application-level error, not a Firebase error. It means the deployed application code is trying to use a service but is missing the required secret API key. The live site, built by a GitHub Action, has no access to your local configuration files.
 
 solution:
-The GitHub Actions CI/CD pipeline you configured will handle this. To make your live site work, you need to:
-1. Make sure all your latest code is pushed to a feature branch on GitHub.
-2. Open a Pull Request for that branch.
-3. Merge the Pull Request into your main branch.
-
-
-### github
-#### github actions - failed pipeline
-error: npm ERR! Missing script: "build"
-
-explanation:
-- What it means: Your GitHub Action workflow is running the command npm ci && npm run build as you instructed. It successfully ran npm ci, but when it tried to run npm run build, it looked inside your package.json file and could not find a script named "build".
-- Why it happened: When we set up the action, we accepted the default command, which is a very common convention for web projects. However, a default package.json file doesn't automatically include a "build" script. You have to define what that command actually does.
-
-solution: You need to edit your package.json file to tell it what to do when npm run build is called.
-- as of rn, project structure is simple, so a placeholder build script will do.
-
-1. On your local machine, open your package.json file.
-2. In the "scripts" section, add a new line for the "build" script. We'll just have it echo (print) a message.
-  - Ex line: `"build": "echo 'No build step required, skipping...'"`
-
-### git
-#### Committing is not possible because you have unmerged files.
-
-explanation: 
-
-solution:
-
-
-### dialecto site
-#### first opening the site
-error: Could not authenticate. History will not be saved.
-
-possible solution: bc i still don't have the gemini api key?
+Securely provide the API key to the application during the build process using GitHub Repository Secrets.
+1.  **Add the Secret to GitHub:** Go to your repo's `Settings` > `Secrets and variables` > `Actions`. Create a `New repository secret` (e.g., `GEMINI_API_KEY`) and paste your key.
+2.  **Update Application Code:** Modify your JavaScript to import the key from a file that will be generated during the build (e.g., `import { API_KEY } from './config.js'`).
+3.  **Update `package.json` build script:** Create a script that generates the config file using the secret.
+    ```json
+    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
+    ```
+4.  **Update Workflow `.yml` files:** In both `merge.yml` and `pull-request.yml`, pass the secret to the build step using an `env` block.
+    ```yaml
+    - run: npm ci && npm run build
+      env:
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    ```
+5.  **Commit and Push:** Save all changes and push them to GitHub to trigger the workflow.
