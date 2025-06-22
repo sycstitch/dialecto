@@ -22,6 +22,9 @@ config.js
 # macOS specific file
 .DS_Store
 
+#to-dos
+/documentation/todo.md
+
 # Build output folder
 # You may not have these folders yet, but your build process will likely create them.
 /build
