@@ -22,7 +22,11 @@ config.js
 # macOS specific file
 .DS_Store
 
+<<<<<<< HEAD
 #to-dos
+=======
+# todos
+>>>>>>> 61aa0a2408a5b882c5204af96e18cebae2f9b511
 /documentation/todo.md
 
 # Build output folder
