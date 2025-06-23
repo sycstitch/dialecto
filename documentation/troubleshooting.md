@@ -79,79 +79,106 @@ dialecto exited with code 0
 ```
 
 explanation: 
-An exit `code 0` means the container's main command finished its job successfully and had nothing left to do, so the container stopped. This is unexpected for a server, which should be a long-running process that runs forever until manually stopped. This typically happens when the container's command is a short-lived task (like a build script) instead of a server-start command. In this case, the `npm run build` script needed to be run *before* starting the emulators, but the `Dockerfile` was only configured to start the emulators.
+An exit `code 0` means the container's main command finished its job successfully and had nothing left to do, so the container stopped. This is unexpected for a server, which should be a long-running process. This happens when the container's command is a short-lived task (like a build script) instead of the server-start command. This can happen if the `CMD` or `ENTRYPOINT` is not configured to run both the build and the final server command.
 
 solution: 
-The solution is to ensure the container first runs the build script and *then* starts the emulators. This is best achieved by updating the `CMD` instruction in the `Dockerfile` to chain the two commands.
+The solution is to ensure the container first runs the build script and *then* starts the emulators. This is best achieved by using an `entrypoint.sh` script.
 
-1.  In your `Dockerfile`, replace the old `CMD` with this one:
+1.  In your `Dockerfile`, ensure the final command correctly calls the entrypoint script which handles both building and running.
     ```dockerfile
-    # First run the build script to generate config.js,
-    # and if that succeeds (&&), then start the emulators.
-    CMD npm run build && firebase emulators:start
+    # ... (other instructions)
+    ENTRYPOINT ["sh", "./entrypoint.sh"]
     ```
-2.  Ensure your `docker-compose.yml` does **not** have a `command:` line, so that it correctly uses the `CMD` from the `Dockerfile`.
+2.  Ensure your `entrypoint.sh` script chains the commands, using `exec` for the final long-running process.
+    ```sh
+    #!/bin/sh
+    set -e
+    npm run build
+    exec firebase emulators:start
+    ```
 
 #### JSON arguments recommended for ENTRYPOINT/CMD
 error: A linter or tool shows a warning: `JSON arguments recommended for ENTRYPOINT/CMD to prevent unintended behavior related to OS signals`
 
 explanation:
-This warning highlights the difference between Docker's two ways of executing a command. The core issue is how the container handles shutdown signals (like from `Ctrl+C` or `docker stop`).
+This warning highlights the difference between Docker's two ways of executing a command, focusing on how the container handles shutdown signals (`Ctrl+C` or `docker stop`).
 
 1.  **Exec Form (Recommended):**
-    * **Syntax:** `CMD ["executable", "param1", "param2"]` (a JSON array)
-    * **Behavior:** Runs your application as the main process (PID 1). This allows it to directly receive shutdown signals from the OS, enabling a "graceful shutdown". This is the best practice for running a single, primary service.
+    * **Syntax:** `CMD ["executable", "param1"]` (a JSON array)
+    * **Behavior:** Runs your application as the main process (PID 1), allowing it to directly receive shutdown signals and shut down gracefully.
 
 2.  **Shell Form:**
-    * **Syntax:** `CMD command param1 && command2` (a plain string)
-    * **Behavior:** Runs your command inside a shell (`/bin/sh -c`). The *shell* becomes the main process (PID 1), not your application.
-    * **Problem:** Simple shells often do not pass shutdown signals to their child processes. This can prevent your application from shutting down gracefully. Docker will wait for a timeout (usually 10 seconds) and then forcibly kill the process.
-    * **Why it's used:** It's necessary when you need shell features like command chaining (`&&`), pipes (`|`), or environment variable substitution (`$VAR`).
+    * **Syntax:** `CMD command1 && command2` (a plain string)
+    * **Behavior:** Runs your command inside a shell (`/bin/sh -c`). The shell becomes the main process, which might not pass shutdown signals to your application, preventing a graceful shutdown.
+    * **Why it's used:** It's necessary for shell features like command chaining (`&&`).
 
-You will get this warning when you use the Shell Form because you are trading graceful shutdowns for shell features.
+You get this warning when you use the Shell Form because you are trading graceful shutdowns for shell features.
 
 solution:
-There are two solutions depending on your needs.
+The best practice is to use an `entrypoint.sh` script to get the best of both worlds.
 
-**(A) If your command is simple (no `&&`, `|`, etc.):**
-Always prefer the "Exec Form".
-```dockerfile
-# GOOD: Recommended for single commands
-CMD ["firebase", "emulators:start"]
-```
-
-**(B) If you need to run multiple commands or use shell features (Recommended professional approach):**
-Use an `entrypoint.sh` script to get the best of both worlds.
-
-* **Step 1: Create an `entrypoint.sh` file** in your project root. This script will contain your complex startup logic. The `exec` command at the end is crucial—it replaces the shell process with your application's process, making it PID 1 and allowing it to receive signals correctly.
+* **Step 1: Create an `entrypoint.sh` file** to hold your startup logic. The `exec` command at the end is crucial—it replaces the shell process with your application's process, making it PID 1.
     ```sh
     #!/bin/sh
-    # Exit immediately if a command exits with a non-zero status.
     set -e
-
-    # Example: Run a build script before starting the main process
     echo "Running build script..."
     npm run build
-
     echo "Starting main application..."
-    # Use 'exec' to make the following command the main process (PID 1)
     exec firebase emulators:start
     ```
 
 * **Step 2: Update your `Dockerfile`** to copy, make executable, and run this script using the "Exec Form". This satisfies the linter and ensures correct behavior.
     ```dockerfile
-    # ... (your FROM, WORKDIR, COPY package*.json, RUN npm ci, COPY . . lines) ...
-
-    # Copy the entrypoint script into the container
     COPY entrypoint.sh .
-
-    # Make the entrypoint script executable
     RUN chmod +x ./entrypoint.sh
-
-    # Set the entrypoint script as the command to run, using the recommended "Exec Form".
-    CMD ["./entrypoint.sh"]
+    ENTRYPOINT ["sh", "./entrypoint.sh"]
     ```
 
+#### container builds then unexpectantly exits (code: 1)
+error:
+```bash
+dialecto  | /app/entrypoint.sh:2
+dialecto  | # The #!/bin/sh is required to tell the system this is a shell script.
+dialecto  | ^
+dialecto  | 
+dialecto  | SyntaxError: Invalid or unexpected token
+# ... (rest of Node.js stack trace)
+dialecto exited with code 1
+```
+
+explanation:
+The error is a `SyntaxError` from `Node.js`. This indicates that the `entrypoint.sh` script, which is a shell script, was being executed by the `node` interpreter instead of a shell interpreter (like `sh`). This happens because the official `node` Docker image's default `ENTRYPOINT` is `node`. If the `Dockerfile` only has a `CMD` instruction, Docker combines them to run `node ./entrypoint.sh`. Node.js cannot interpret shell script syntax (like `#` comments) and crashes.
+
+solution:
+The solution is to explicitly override the `Dockerfile`'s `ENTRYPOINT` to tell Docker to use a shell to execute the script. The `CMD` instruction should be removed as `ENTRYPOINT` now handles the entire command.
+
+1.  In your `Dockerfile`, ensure the final execution instruction is `ENTRYPOINT`, not `CMD`.
+    ```dockerfile
+    ENTRYPOINT ["sh", "./entrypoint.sh"]
+    ```
+
+
+#### container builds then unexpectantly exits (code: 127)
+error:
+```bash
+dialecto  | Running build script to generate config...
+dialecto  | Starting Firebase emulators...
+dialecto  | ./entrypoint.sh: exec: line 15: firebase: not found
+dialecto exited with code 127
+```
+
+explanation:
+Exit code `127` from a shell means "command not found". The `entrypoint.sh` script is now being run correctly by the `sh` interpreter, but that shell process cannot find the `firebase` executable in its `PATH`. `npm ci` installs executables into the local `./node_modules/.bin` directory, but this directory is not part of the system's default `PATH`. While `npm scripts` automatically find executables there, a direct shell script does not.
+
+solution:
+The solution is to permanently add the local `node_modules` bin directory to the container's `PATH` environment variable. This is a standard Docker practice for Node.js projects.
+
+1.  In your `Dockerfile`, add the following `ENV` line, preferably near the top after the `WORKDIR` instruction.
+    ```dockerfile
+    # Add node_modules/.bin to the system's PATH
+    ENV PATH /app/node_modules/.bin:$PATH
+    ```
+2.  With this change, any shell inside the container will now know to look in `/app/node_modules/.bin` for executables like `firebase` and will be able to run them directly.
 
 ### firebase errors
 #### zsh: command not found: firebase
@@ -195,9 +222,9 @@ The Firebase Emulators inside the container need to know which Firebase project 
 solution:
 1. Run `firebase init` from your project directory on your host machine.
 2. Follow the prompts:
-    - Choose **"Use an existing project"** and select your project from the list.
-    - Select the features you need (e.g., Hosting, Emulators).
-    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
+    - Choose **"Use an existing project"** and select your project from the list.
+    - Select the features you need (e.g., Hosting, Emulators).
+    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
 3. This will create a `.firebaserc` file that links your folder to your Firebase project ID.
 4. Rebuild your Docker image so this new file is copied into the container.
   ```bash
@@ -281,7 +308,7 @@ error: A custom error message appears on the live or preview site, indicating a 
 explanation:
 This is an application-level error, not a Firebase error. It means the deployed application code is trying to use a service but is missing the required secret API key. The live site, built by a GitHub Action, has no access to your local configuration files.
 
-solution:
+(possible) solution:
 Securely provide the API key to the application during the build process using GitHub Repository Secrets.
 1.  **Add the Secret to GitHub:** Go to your repo's `Settings` > `Secrets and variables` > `Actions`. Create a `New repository secret` (e.g., `GEMINI_API_KEY`) and paste your key.
 2.  **Update Application Code:** Modify your JavaScript to import the key from a file that will be generated during the build (e.g., `import { API_KEY } from './config.js'`).
