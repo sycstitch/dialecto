@@ -67,7 +67,90 @@ RUN apk add --no-cache openjdk17-jre
 docker-compose up --build
 ```
 
-#### 
+#### container builds then unexpectantly exits (code: 0)
+error: 
+```bash
+[+] Running 3/3
+ ✔ firebase                  Built
+ ✔ Network dialecto_default  Created
+ ✔ Container dialecto        Created
+Attaching to dialecto
+dialecto exited with code 0
+```
+
+explanation: 
+An exit `code 0` means the container's main command finished its job successfully and had nothing left to do, so the container stopped. This is unexpected for a server, which should be a long-running process that runs forever until manually stopped. This typically happens when the container's command is a short-lived task (like a build script) instead of a server-start command. In this case, the `npm run build` script needed to be run *before* starting the emulators, but the `Dockerfile` was only configured to start the emulators.
+
+solution: 
+The solution is to ensure the container first runs the build script and *then* starts the emulators. This is best achieved by updating the `CMD` instruction in the `Dockerfile` to chain the two commands.
+
+1.  In your `Dockerfile`, replace the old `CMD` with this one:
+    ```dockerfile
+    # First run the build script to generate config.js,
+    # and if that succeeds (&&), then start the emulators.
+    CMD npm run build && firebase emulators:start
+    ```
+2.  Ensure your `docker-compose.yml` does **not** have a `command:` line, so that it correctly uses the `CMD` from the `Dockerfile`.
+
+#### JSON arguments recommended for ENTRYPOINT/CMD
+error: A linter or tool shows a warning: `JSON arguments recommended for ENTRYPOINT/CMD to prevent unintended behavior related to OS signals`
+
+explanation:
+This warning highlights the difference between Docker's two ways of executing a command. The core issue is how the container handles shutdown signals (like from `Ctrl+C` or `docker stop`).
+
+1.  **Exec Form (Recommended):**
+    * **Syntax:** `CMD ["executable", "param1", "param2"]` (a JSON array)
+    * **Behavior:** Runs your application as the main process (PID 1). This allows it to directly receive shutdown signals from the OS, enabling a "graceful shutdown". This is the best practice for running a single, primary service.
+
+2.  **Shell Form:**
+    * **Syntax:** `CMD command param1 && command2` (a plain string)
+    * **Behavior:** Runs your command inside a shell (`/bin/sh -c`). The *shell* becomes the main process (PID 1), not your application.
+    * **Problem:** Simple shells often do not pass shutdown signals to their child processes. This can prevent your application from shutting down gracefully. Docker will wait for a timeout (usually 10 seconds) and then forcibly kill the process.
+    * **Why it's used:** It's necessary when you need shell features like command chaining (`&&`), pipes (`|`), or environment variable substitution (`$VAR`).
+
+You will get this warning when you use the Shell Form because you are trading graceful shutdowns for shell features.
+
+solution:
+There are two solutions depending on your needs.
+
+**(A) If your command is simple (no `&&`, `|`, etc.):**
+Always prefer the "Exec Form".
+```dockerfile
+# GOOD: Recommended for single commands
+CMD ["firebase", "emulators:start"]
+```
+
+**(B) If you need to run multiple commands or use shell features (Recommended professional approach):**
+Use an `entrypoint.sh` script to get the best of both worlds.
+
+* **Step 1: Create an `entrypoint.sh` file** in your project root. This script will contain your complex startup logic. The `exec` command at the end is crucial—it replaces the shell process with your application's process, making it PID 1 and allowing it to receive signals correctly.
+    ```sh
+    #!/bin/sh
+    # Exit immediately if a command exits with a non-zero status.
+    set -e
+
+    # Example: Run a build script before starting the main process
+    echo "Running build script..."
+    npm run build
+
+    echo "Starting main application..."
+    # Use 'exec' to make the following command the main process (PID 1)
+    exec firebase emulators:start
+    ```
+
+* **Step 2: Update your `Dockerfile`** to copy, make executable, and run this script using the "Exec Form". This satisfies the linter and ensures correct behavior.
+    ```dockerfile
+    # ... (your FROM, WORKDIR, COPY package*.json, RUN npm ci, COPY . . lines) ...
+
+    # Copy the entrypoint script into the container
+    COPY entrypoint.sh .
+
+    # Make the entrypoint script executable
+    RUN chmod +x ./entrypoint.sh
+
+    # Set the entrypoint script as the command to run, using the recommended "Exec Form".
+    CMD ["./entrypoint.sh"]
+    ```
 
 
 ### firebase errors
@@ -112,9 +195,9 @@ The Firebase Emulators inside the container need to know which Firebase project 
 solution:
 1. Run `firebase init` from your project directory on your host machine.
 2. Follow the prompts:
-    - Choose **"Use an existing project"** and select your project from the list.
-    - Select the features you need (e.g., Hosting, Emulators).
-    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
+    - Choose **"Use an existing project"** and select your project from the list.
+    - Select the features you need (e.g., Hosting, Emulators).
+    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
 3. This will create a `.firebaserc` file that links your folder to your Firebase project ID.
 4. Rebuild your Docker image so this new file is copied into the container.
   ```bash
@@ -144,17 +227,17 @@ The GitHub Action workflow is configured to run `npm ci && npm run build`. This 
 solution:
 Add a `"build"` script to the `"scripts"` section of your `package.json` file.
 * **If you have no build step (simple static site):** A placeholder script is sufficient.
-  ```json
-  "scripts": {
-    "build": "echo 'No build step required. Skipping...'"
-  }
-  ```
+  ```json
+  "scripts": {
+    "build": "echo 'No build step required. Skipping...'"
+  }
+  ```
 * **If you need to inject secrets (like an API key):** The build script needs to perform an action. This example creates a `config.js` file using a secret from the CI environment.
-  ```json
-  "scripts": {
-    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
-  }
-  ```
+  ```json
+  "scripts": {
+    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
+  }
+  ```
 After adding the script, commit and push the `package.json` changes to your branch. The GitHub Action will re-run automatically.
 
 #### Merge Conflicts During Pull Request
@@ -165,97 +248,51 @@ This is a normal part of using Git. It happens when two branches (e.g., `main` a
 
 solution:
 Resolve the conflicts on your local machine, where you have better tools.
-1.  **Commit any current work** on your branch: `git add .` and `git commit -m "wip: saving before merge"`.
-2.  **Get the latest `main` branch:**
-    ```bash
-    git checkout main
-    git pull origin main
-    ```
-3.  **Go back to your branch and start the merge:**
-    ```bash
-    git checkout your-feature-branch-name
-    git merge main
-    ```
-4.  **Resolve Conflicts in VS Code:** Your terminal will now show an error. Open the project in VS Code. It will highlight the conflicting files.
-    - Open each conflicting file.
-    - Use the `Accept Current`, `Accept Incoming`, or `Accept Both` buttons provided by the editor for each conflict block. Manually edit the file if necessary to create the final correct version.
-    - When a file is perfect, save it.
-5.  **Mark as Resolved:** After fixing a file, you must tell Git it's resolved by staging it.
-    ```bash
-    git add .
-    ```
-    > Note
-      - In VSCode UI, you’ll see a section called “Merge Changes” (these are the files with conflicts you just fixed).
-      - You need to git add each of these files (or use your editor’s “Stage” button) to mark them as resolved.
-      - Once you do this, they’ll move from “Merge Changes” to “Staged Changes.”
-      - Only then can you commit and finish the merge.
-      - Quick definitions:
-        - Merge Changes: Files with conflicts that need to be resolved and staged before you can commit.
-        - Staged Changes: Files that are ready to be committed (including resolved conflicts).
-        - Changes: Files you’ve edited but haven’t staged yet.
-6.  **Finalize the Merge:** Run `git commit`. A text editor will open with a default merge message. Simply save and close the editor to finalize the commit.
-    - at this stage, committing with a custom message will throw the error: `fatal: cannot do a partial commit during a merge.`, so stick to the default.
-7.  **Push the Fix:** Push your now-resolved branch to GitHub.
-    ```bash
-    git push
-    ```
-    The conflict warning on the Pull Request will disappear.
+1.  **Commit any current work** on your branch: `git add .` and `git commit -m "wip: saving before merge"`.
+2.  **Get the latest `main` branch:**
+    ```bash
+    git checkout main
+    git pull origin main
+    ```
+3.  **Go back to your branch and start the merge:**
+    ```bash
+    git checkout your-feature-branch-name
+    git merge main
+    ```
+4.  **Resolve Conflicts in VS Code:** Your terminal will now show an error. Open the project in VS Code. It will highlight the conflicting files.
+    - Open each conflicting file.
+    - Use the `Accept Current`, `Accept Incoming`, or `Accept Both` buttons provided by the editor for each conflict block. Manually edit the file if necessary to create the final correct version.
+    - When a file is perfect, save it.
+5.  **Mark as Resolved:** After fixing a file, you must tell Git it's resolved by staging it.
+    ```bash
+    git add .
+    ```
+6.  **Finalize the Merge:** Run `git commit`. A text editor will open with a default merge message. Simply save and close the editor to finalize the commit.
+7.  **Push the Fix:** Push your now-resolved branch to GitHub.
+    ```bash
+    git push
+    ```
+    The conflict warning on the Pull Request will disappear.
 
-#### remote url didn't change on local machine
-explanation: if you change the name of the github repo, it doesn't change on the local machine.
-
-solution: 
-1. update url: 
-    ```bash
-    git remote set-url origin https://...
-    ```
-
-2. check it worked:
-    ```bash
-    git remote -v
-    ```
-
-#### deleting local and remote branches
-explanation: When you delete a branch on your machine, it’s just gone from your local repo. The remote (e.g., GitHub) still has it until you explicitly delete it there. Git doesn’t assume you want to clean up everywhere—because, you know, safety.
-
-solution:  
-1. **Delete local branch:**  
-    ```bash
-    git branch -D branch-name
-    ```
-    or all at once:
-    ```bash
-    git branch | grep -v "main" | xargs git branch -D
-    ```
-2. **Delete remote branch:**  
-    ```bash
-    git push origin --delete branch-name
-    ```
-3. **Prune stale remote-tracking branches (helps when still present in vscode):**  
-    ```bash
-    git fetch --prune
-    ```
-
-### dialecto site (check)
+### dialecto site
 #### Could not authenticate. History will not be saved.
 error: A custom error message appears on the live or preview site, indicating a failure to connect to a service like an AI/LLM API.
 
 explanation:
-**possibly not the correct solution - this was implemented but did not solve the problem. possibly the firebase api key?**
 This is an application-level error, not a Firebase error. It means the deployed application code is trying to use a service but is missing the required secret API key. The live site, built by a GitHub Action, has no access to your local configuration files.
 
 solution:
 Securely provide the API key to the application during the build process using GitHub Repository Secrets.
-1.  **Add the Secret to GitHub:** Go to your repo's `Settings` > `Secrets and variables` > `Actions`. Create a `New repository secret` (e.g., `GEMINI_API_KEY`) and paste your key.
-2.  **Update Application Code:** Modify your JavaScript to import the key from a file that will be generated during the build (e.g., `import { API_KEY } from './config.js'`).
-3.  **Update `package.json` build script:** Create a script that generates the config file using the secret.
-    ```json
-    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
-    ```
-4.  **Update Workflow `.yml` files:** In both `merge.yml` and `pull-request.yml`, pass the secret to the build step using an `env` block.
-    ```yaml
-    - run: npm ci && npm run build
-      env:
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-    ```
-5.  **Commit and Push:** Save all changes and push them to GitHub to trigger the workflow.
+1.  **Add the Secret to GitHub:** Go to your repo's `Settings` > `Secrets and variables` > `Actions`. Create a `New repository secret` (e.g., `GEMINI_API_KEY`) and paste your key.
+2.  **Update Application Code:** Modify your JavaScript to import the key from a file that will be generated during the build (e.g., `import { API_KEY } from './config.js'`).
+3.  **Update `package.json` build script:** Create a script that generates the config file using the secret.
+    ```json
+    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
+    ```
+4.  **Update Workflow `.yml` files:** In both `merge.yml` and `pull-request.yml`, pass the secret to the build step using an `env` block.
+    ```yaml
+    - run: npm ci && npm run build
+      env:
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    ```
+5.  **Commit and Push:** Save all changes and push them to GitHub to trigger the workflow.

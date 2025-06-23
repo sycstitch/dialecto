@@ -8,19 +8,22 @@ WORKDIR /app
 RUN apk add --no-cache openjdk17-jre
 
 # Copy package.json and package-lock.json first to leverage Docker's layer cache
-# This is a key optimization step.
 COPY package*.json ./
 
-# Install app dependencies using the clean and reliable 'ci' command.
-# This installs all dependencies, including firebase-tools, into ./node_modules
+# Install app dependencies using the clean and reliable 'ci' command
 RUN npm ci
 
 # Copy the rest of your application's source code into the container
 COPY . .
 
-# Expose the ports for documentation purposes. The actual mapping is in docker-compose.yml.
+# Copy the entrypoint script into the container
+COPY entrypoint.sh .
+
+# Make the entrypoint script executable
+RUN chmod +x ./entrypoint.sh
+
+# Expose the ports for documentation purposes.
 EXPOSE 4000 5000 8080 9099
 
-# The default command to run when the container starts.
-# It will use the 'firebase-tools' installed in ./node_modules/.bin
-CMD ["firebase", "emulators:start"]
+# Set the entrypoint script as the command to run, using the recommended "exec form".
+CMD ["./entrypoint.sh"]
