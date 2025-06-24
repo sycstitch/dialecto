@@ -9,7 +9,7 @@ import { getAnalytics } from "firebase/analytics";
 
 // Your Firebase config object is safe to be here directly.
 const firebaseConfig = {
-  apiKey: "AIzaSy...", // Use your actual Firebase API key here
+  apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", // Use your actual Firebase API key here
   authDomain: "dialecto-2e045.firebaseapp.com",
   projectId: "dialecto-2e045",
   storageBucket: "dialecto-2e045.firebasestorage.app",
