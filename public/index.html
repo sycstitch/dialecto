@@ -46,7 +46,6 @@
             applyTheme('light');
         }
     </script>
-    <script src="config.js"></script> <!-- check: incomplete transition to my own api key -->
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
 
@@ -59,7 +58,7 @@
                         <svg id="theme-icon-dark" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
                     </button>
                 </div>
-                <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-white">LLM-Powered Translator</h1>
+                <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-white">Dialecto</h1>
                 <p class="text-md text-gray-500 dark:text-gray-400 mt-2">Translate text and get personalized learning recommendations.</p>
                 <p id="user-id-display" class="text-xs text-gray-400 dark:text-gray-500 mt-4 break-all"></p>
             </header>
@@ -135,13 +134,14 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { geminiApiKey } from './config.js';
 
         // --- Firebase Configuration ---
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", authDomain: "dialecto-2e045.firebaseapp.com", projectId: "dialecto-2e045" };
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : '1:210434286453:web:7ffe575f1ef7074c4f293c';
 
         // --- Firebase Initialization ---
         let app, auth, db, userId;
@@ -296,8 +296,7 @@
             try {
                 const prompt = `Translate the following text from ${fromLanguage} to ${toLanguage}. Provide only the translation, without any additional explanations or context. Text to translate: "${textToTranslate}"`;
                 const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
-                const apiKey = "";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`;
 
                 const response = await fetch(apiUrl, {
                     method: 'POST',
@@ -441,8 +440,7 @@
                     responseSchema: schema
                 }
             };
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`;
 
             const response = await fetch(apiUrl, {
                 method: 'POST',

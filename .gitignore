@@ -14,7 +14,7 @@ firestore-debug.log
 
 # Local configuration files
 # Your current config.js is correct. .env files are also a common standard for secrets.
-config.js
+config*.js
 .env
 .env.local
 .env.*.local

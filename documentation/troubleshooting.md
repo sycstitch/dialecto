@@ -1,325 +1,189 @@
-### docker: running docker container
-#### port :5000 already in use (mac users)
-error:
-```bash
-docker: Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:5000 -> 127.0.0.1:0: listen tcp 0.0.0.0:5000: bind: address already in use
-Run 'docker run --help' for more information
-```
+### **General Troubleshooting Strategies**
 
-determine is this solution is for you:
-- check what service is using the port:
-  ```bash
-  lsof -i :5000
-  ```
-- result:
-  ```bash
-  COMMAND    PID         USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-  ControlCe 1170 willi.wonkah   10u  IPv4 0xde6b54db13dc672f      0t0  TCP *:commplex-main (LISTEN)
-  ControlCe 1170 willi.wonkah   11u  IPv6 0x9d066be07464c448      0t0  TCP *:commplex-main (LISTEN)
-  ```
+#### **Core Web Debugging: The Browser DevTools**
+When something goes wrong on a web page, the first step is always to open the browser's Developer Tools (`F12` or Right-click > "Inspect").
 
-solution: [turn off `Airplay Receiver`](https://stackoverflow.com/questions/69868760/m1-mac-process-keeps-autogenerating-and-locks-my-port)
+* **When to check the `Console` tab:**
+    * **Always check here first.**
+    * **JavaScript Errors:** See errors like `SyntaxError`, `ReferenceError`, and `TypeError` that can stop your script from running.
+    * **Log Messages:** View output from `console.log()` to trace your code's execution and variable states.
 
-#### unknown option --flag
-error: `unknown option '--host'`
+* **When to check the `Network` tab:**
+    * **Failed API Calls & "Infinite Loading":** See the status of requests to external services like Firebase or Gemini. Check for `4xx` errors (like `403 Forbidden`, `404 Not Found`) or `5xx` server errors.
+    * **File Loading Errors:** Confirm that all assets (`.js`, `.css`) are being downloaded correctly. A `404 Not Found` here for a critical file can break the page.
+    * **Pro Tip: Disable Cache.** While developing, always check the "Disable cache" box in the Network tab to ensure you're testing your latest code.
 
-explanation: the `firebase emulators:start` command doesn't accept a `--host` flag. The `--host` option applies to `firebase serve`, but not to `emulators:start`. The host for emulators should be configured in `firebase.json`.
+#### **Docker Troubleshooting Tips**
+* **Check the container logs first.** The answer to why a container failed is almost always in its logs. Run `docker-compose logs` or check the Docker Desktop UI.
+* **Think about the container's environment.** Remember the container is a separate computer. It has its own operating system, file system, and installed software. Your local machine's setup (like having Java installed) does not affect the container unless you explicitly configure it in the `Dockerfile`.
+* **Rebuild when you change configuration.** If you change the `Dockerfile`, `entrypoint.sh`, or copy a new file like `.firebaserc`, you must rebuild the image for the changes to take effect: `docker-compose up --build`.
 
-solutions: 
-(1) [our case] you're using other firebase emulators, local versions of firebase services (e.g., authentication, firestore, hosting)
---> stick with firebase emulator + bind to all iPv4 interfaces
-1. update `firebase.json` with the firebase services you're using
-  ```json
-  {
-    "emulators": {
-      "hosting": {
-        "port": 5000,
-        "host": "0.0.0.0"
-      },
-      // ... other emulators
-    }
-  }
-  ```
-2. update the CMD line in `Dockerfile`
-  - `CMD ["firebase", "emulators:start"]`
+#### **Firebase Troubleshooting Tips**
+* **Host vs. Container:** Differentiate between `firebase-tools` on your host machine (for `firebase login`, `firebase init`) and the version inside your Docker container (for running emulators). They are separate and both may need to be configured.
+* **Emulators vs. Production:** The local emulators are great for development but are not the same as the live production services. Security rules, database state, and configurations can differ.
+* **Check Status Pages:** If you suspect a widespread outage, check the official [Firebase Status Dashboard](https://status.firebase.google.com/).
 
-(2) [alternative] you're just serving static content (/public), serving locally
---> use `firebase serve` instead
-1. update the CMD line in `Dockerfile`
-  ```dockerfile
-  CMD ["firebase", "serve", "--only", "hosting", "--host", "0.0.0.0"]
-  ```
+#### **Git & GitHub Troubleshooting Tips**
+* **Check `git status` often.** This is your best friend for understanding the current state of your local repository. It tells you what's changed, what's staged, and if you're up to date with your branch.
+* **Pull before you push.** To avoid merge conflicts, get in the habit of running `git pull origin main` (or your branch name) before you push your own changes.
+* **Read the CI/CD logs.** If checks fail on a Pull Request, click the "Details" link to read the full log output from the GitHub Action. The error message is almost always there.
 
+#### **Helpful Documentation**
+* [**HTTP Status Codes (MDN)**](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status): A clear, readable reference for what different HTTP codes mean.
+* [**Official HTTP Specification (RFC 9110)**](https://httpwg.org/specs/rfc9110.html): The highly detailed, technical specification for the HTTP protocol.
+* [**Firebase Documentation**](https://firebase.google.com/docs): The official source for all Firebase products.
+* [**Docker Documentation**](https://docs.docker.com/): Official documentation for Docker commands and concepts.
+* [**Git Documentation**](https://git-scm.com/doc): The official reference manual for Git.
+* [**GitHub Docs**](https://docs.github.com/en): Guides for everything related to GitHub, including Actions and Pull Requests.
+* [**npm Docs**](https://docs.npmjs.com/): Documentation for the Node Package Manager.
 
-#### java is not in the path of the container
-error: 
-`Could not spawn \`java -version\`. Please make sure Java is installed and on your system PATH.`
+### **Docker: Container & Environment Errors**
 
-explanation: Firebase needs Java for the Firestore and Auth Emulators but it’s missing in the minimal Node Alpine image. Containers are separate environments from the host, so Java on your host machine won't affect the container.
+---
 
-solution: 
-1. add the following to the `Dockerfile`:
-```dockerfile
-RUN apk add --no-cache openjdk17-jre
-```
-2. Rebuild the image for the change to take effect:
-```bash
-docker-compose up --build
-```
+#### **Port :5000 Already in Use (macOS)**
+* **Keywords**: `Docker`, `macOS`
+* **Problem**: `docker: Error response from daemon... address already in use`
+* **Root Cause**: Another process on the host machine, often Apple's native AirPlay Receiver service (`ControlCe`), is already bound to port 5000.
+* **Solution**:
+    1.  Confirm which service is using the port: `lsof -i :5000`. Check for `ControlCe` in the results.
+    2.  [Turn off `Airplay Receiver`](https://stackoverflow.com/questions/69868760/m1-mac-process-keeps-autogenerating-and-locks-my-port) by going to System Settings > General > AirDrop & Handoff, and disabling it.
 
-#### container builds then unexpectantly exits (code: 0)
-error: 
-```bash
-[+] Running 3/3
- ✔ firebase                  Built
- ✔ Network dialecto_default  Created
- ✔ Container dialecto        Created
-Attaching to dialecto
-dialecto exited with code 0
-```
+#### **Container Exits Unexpectedly (Code 0)**
+* **Keywords**: `Docker`
+* **Problem**: The container starts and then immediately stops with the message `exited with code 0`.
+* **Root Cause**: An exit code of `0` means the container's main command finished successfully. This is incorrect for a server, which should be a long-running process. It happens when the `ENTRYPOINT` or `CMD` runs a short-lived task (like a build script) and then has nothing left to do.
+* **Solution**: Use an `entrypoint.sh` script to chain commands, ensuring the *last* command is a long-running process started with `exec` (e.g., `exec firebase emulators:start`). This replaces the shell process with the server process, keeping the container alive.
 
-explanation: 
-An exit `code 0` means the container's main command finished its job successfully and had nothing left to do, so the container stopped. This is unexpected for a server, which should be a long-running process. This happens when the container's command is a short-lived task (like a build script) instead of the server-start command. This can happen if the `CMD` or `ENTRYPOINT` is not configured to run both the build and the final server command.
+#### **Container Exits Unexpectedly (Code 1)**
+* **Keywords**: `Docker`, `Node.js`
+* **Problem**: Container exits with a `SyntaxError: Invalid or unexpected token` originating from the first line of `entrypoint.sh`.
+* **Root Cause**: The official `node` Docker image defaults to using `node` as its entrypoint. If the `Dockerfile` only specifies a `CMD`, Docker attempts to run the shell script with the Node.js interpreter (`node ./entrypoint.sh`), which fails.
+* **Solution**: Explicitly override the `ENTRYPOINT` in the `Dockerfile` to use a shell interpreter: `ENTRYPOINT ["sh", "./entrypoint.sh"]`.
 
-solution: 
-The solution is to ensure the container first runs the build script and *then* starts the emulators. This is best achieved by using an `entrypoint.sh` script.
+#### **Container Exits Unexpectedly (Code 127)**
+* **Keywords**: `Docker`, `Firebase`
+* **Problem**: The container logs show `firebase: not found`, and the container exits with code `127`.
+* **Root Cause**: Exit code `127` means "command not found." The shell executing `entrypoint.sh` does not know to look in the local `./node_modules/.bin` directory where `npm` installs executables like `firebase-tools`.
+* **Solution**: Add the local binaries directory to the container's system `PATH` by adding this line to the `Dockerfile`: `ENV PATH /app/node_modules/.bin:$PATH`.
 
-1.  In your `Dockerfile`, ensure the final command correctly calls the entrypoint script which handles both building and running.
-    ```dockerfile
-    # ... (other instructions)
-    ENTRYPOINT ["sh", "./entrypoint.sh"]
-    ```
-2.  Ensure your `entrypoint.sh` script chains the commands, using `exec` for the final long-running process.
-    ```sh
-    #!/bin/sh
-    set -e
-    npm run build
-    exec firebase emulators:start
-    ```
+#### **Java Not Found in Container**
+* **Keywords**: `Docker`, `Firebase`, `Java`
+* **Problem**: `Could not spawn \`java -version\`. Please make sure Java is installed and on your system PATH.\`
+* **Root Cause**: The minimal `node:alpine` Docker image does not include the Java Runtime Environment, which is a required dependency for the Firestore and Auth emulators.
+* **Solution**: Add a command to the `Dockerfile` to install a version of the JRE compatible with your base image. For `node:alpine`, this is: `RUN apk add --no-cache openjdk17-jre`.
 
-#### JSON arguments recommended for ENTRYPOINT/CMD
-error: A linter or tool shows a warning: `JSON arguments recommended for ENTRYPOINT/CMD to prevent unintended behavior related to OS signals`
+#### **JSON arguments recommended for ENTRYPOINT/CMD**
+* **Keywords**: `Docker`
+* **Problem**: A linter or tool shows a warning: `JSON arguments recommended for ENTRYPOINT/CMD`.
+* **Root Cause**: This warning highlights the difference between Docker's "Shell Form" (`CMD command`) and "Exec Form" (`CMD ["executable", "param"]`). The Exec Form is preferred because it allows your application to directly receive shutdown signals (like `Ctrl+C`).
+* **Solution**: Use an `entrypoint.sh` script to handle complex startup logic and call it from the `Dockerfile` using the recommended Exec Form: `ENTRYPOINT ["sh", "./entrypoint.sh"]`.
 
-explanation:
-This warning highlights the difference between Docker's two ways of executing a command, focusing on how the container handles shutdown signals (`Ctrl+C` or `docker stop`).
+### **Firebase: CLI & Emulator Errors**
 
-1.  **Exec Form (Recommended):**
-    * **Syntax:** `CMD ["executable", "param1"]` (a JSON array)
-    * **Behavior:** Runs your application as the main process (PID 1), allowing it to directly receive shutdown signals and shut down gracefully.
+---
 
-2.  **Shell Form:**
-    * **Syntax:** `CMD command1 && command2` (a plain string)
-    * **Behavior:** Runs your command inside a shell (`/bin/sh -c`). The shell becomes the main process, which might not pass shutdown signals to your application, preventing a graceful shutdown.
-    * **Why it's used:** It's necessary for shell features like command chaining (`&&`).
-
-You get this warning when you use the Shell Form because you are trading graceful shutdowns for shell features.
-
-solution:
-The best practice is to use an `entrypoint.sh` script to get the best of both worlds.
-
-* **Step 1: Create an `entrypoint.sh` file** to hold your startup logic. The `exec` command at the end is crucial—it replaces the shell process with your application's process, making it PID 1.
-    ```sh
-    #!/bin/sh
-    set -e
-    echo "Running build script..."
-    npm run build
-    echo "Starting main application..."
-    exec firebase emulators:start
+#### **`unknown option --host`**
+* **Keywords**: `Firebase`, `Emulators`, `Docker`
+* **Problem**: `unknown option '--host'` when starting emulators.
+* **Root Cause**: The `firebase emulators:start` command doesn't accept a `--host` flag directly. This flag must be configured in `firebase.json`.
+* **Solution**: In `firebase.json`, define the host and port for the emulators you are using. Then, use the simple `CMD ["firebase", "emulators:start"]` in your `Dockerfile`.
+    ```json
+    {
+      "emulators": {
+        "hosting": { "port": 5000, "host": "0.0.0.0" },
+        "auth": { "port": 9099, "host": "0.0.0.0" }
+      }
+    }
     ```
 
-* **Step 2: Update your `Dockerfile`** to copy, make executable, and run this script using the "Exec Form". This satisfies the linter and ensures correct behavior.
-    ```dockerfile
-    COPY entrypoint.sh .
-    RUN chmod +x ./entrypoint.sh
-    ENTRYPOINT ["sh", "./entrypoint.sh"]
-    ```
+#### **`zsh: command not found: firebase`**
+* **Keywords**: `Firebase`, `CLI`
+* **Problem**: The `firebase` command cannot be found in the terminal on the host machine.
+* **Root Cause**: `firebase-tools` is installed inside the Docker container for the application to use, but it has not been installed globally on the host machine for project management.
+* **Solution**: Install `firebase-tools` globally on your host machine: `npm install -g firebase-tools`.
 
-#### container builds then unexpectantly exits (code: 1)
-error:
-```bash
-dialecto  | /app/entrypoint.sh:2
-dialecto  | # The #!/bin/sh is required to tell the system this is a shell script.
-dialecto  | ^
-dialecto  | 
-dialecto  | SyntaxError: Invalid or unexpected token
-# ... (rest of Node.js stack trace)
-dialecto exited with code 1
-```
+#### **Unsupported engine on npm install**
+* **Keywords**: `Firebase`, `npm`
+* **Problem**: `npm warn EBADENGINE Unsupported engine` when installing `firebase-tools`.
+* **Root Cause**: You are using a version of Node.js that is newer than what a dependency has officially declared support for. This is usually just a warning.
+* **Solution**: Use a Node Version Manager (`nvm`) to switch to a stable, Long-Term Support (LTS) version of Node.js (e.g., 22, 20).
 
-explanation:
-The error is a `SyntaxError` from `Node.js`. This indicates that the `entrypoint.sh` script, which is a shell script, was being executed by the `node` interpreter instead of a shell interpreter (like `sh`). This happens because the official `node` Docker image's default `ENTRYPOINT` is `node`. If the `Dockerfile` only has a `CMD` instruction, Docker combines them to run `node ./entrypoint.sh`. Node.js cannot interpret shell script syntax (like `#` comments) and crashes.
+#### **Cannot Start Emulator Without Project**
+* **Keywords**: `Firebase`, `Emulators`, `Docker`
+* **Problem**: `Error: Cannot start the Authentication Emulator without a project`.
+* **Root Cause**: The Firebase Emulators running inside the container do not know which Firebase project they are associated with. This link is created by a `.firebaserc` file.
+* **Solution**: Run `firebase init` on the host machine. Choose "Use an existing project" and select the correct project. Decline to overwrite any existing files. This will generate the `.firebaserc` file, which must then be copied into the Docker image by rebuilding (`docker-compose up --build`).
 
-solution:
-The solution is to explicitly override the `Dockerfile`'s `ENTRYPOINT` to tell Docker to use a shell to execute the script. The `CMD` instruction should be removed as `ENTRYPOINT` now handles the entire command.
+#### **Live Site Not Found**
+* **Keywords**: `Firebase`, `Hosting`
+* **Problem**: Visiting the live URL (e.g., `your-project.web.app`) shows a "Site Not Found" page.
+* **Root Cause**: `docker-compose up` only starts the emulators on your local machine; it does not deploy the site to the internet.
+* **Solution**: The live site will only work after a successful deployment. With a CI/CD pipeline, this is achieved by merging a Pull Request to the `main` branch, which triggers the deployment action.
 
-1.  In your `Dockerfile`, ensure the final execution instruction is `ENTRYPOINT`, not `CMD`.
-    ```dockerfile
-    ENTRYPOINT ["sh", "./entrypoint.sh"]
-    ```
+### **GitHub & Git: CI/CD and Workflow Errors**
 
+---
 
-#### container builds then unexpectantly exits (code: 127)
-error:
-```bash
-dialecto  | Running build script to generate config...
-dialecto  | Starting Firebase emulators...
-dialecto  | ./entrypoint.sh: exec: line 15: firebase: not found
-dialecto exited with code 127
-```
+#### **`npm run build` Fails in CI/CD**
+* **Keywords**: `GitHub`, `Git`, `CI/CD`, `npm`
+* **Problem**: The GitHub Actions workflow fails with the error `npm ERR! Missing script: "build"`.
+* **Root Cause**: The workflow file is configured to execute `npm run build`, but a script named `"build"` has not been defined in the `package.json` file.
+* **Solution**: Add a `"build"` script to `package.json`. It can be a placeholder (`"build": "echo 'No build step required.'"`) or a real command to inject secrets (`"build": "echo \"export const geminiApiKey = '${GEMINI_API_KEY}';\" > public/config.js"`).
 
-explanation:
-Exit code `127` from a shell means "command not found". The `entrypoint.sh` script is now being run correctly by the `sh` interpreter, but that shell process cannot find the `firebase` executable in its `PATH`. `npm ci` installs executables into the local `./node_modules/.bin` directory, but this directory is not part of the system's default `PATH`. While `npm scripts` automatically find executables there, a direct shell script does not.
+#### **Merge Conflicts in Pull Request**
+* **Keywords**: `GitHub`, `Git`
+* **Problem**: The GitHub UI shows `This branch has conflicts that must be resolved`, and the merge button is disabled.
+* **Root Cause**: The `main` branch has new changes that conflict with changes made on the feature branch.
+* **Solution**: Resolve the conflicts on your local machine by merging the latest `main` branch into your feature branch (`git merge main`), fixing the conflict markers in your editor, and then committing and pushing the resulting merge commit. For a detailed guide, see your [Personal Project Workflow](https://github.com/sycstitch/guides/blob/main/dev/personal-workflow.md#5-handling-merge-conflicts-when-they-happen).
 
-solution:
-The solution is to permanently add the local `node_modules` bin directory to the container's `PATH` environment variable. This is a standard Docker practice for Node.js projects.
+### **Browser: DevTools & Module Errors**
 
-1.  In your `Dockerfile`, add the following `ENV` line, preferably near the top after the `WORKDIR` instruction.
-    ```dockerfile
-    # Add node_modules/.bin to the system's PATH
-    ENV PATH /app/node_modules/.bin:$PATH
-    ```
-2.  With this change, any shell inside the container will now know to look in `/app/node_modules/.bin` for executables like `firebase` and will be able to run them directly.
+---
 
-### firebase errors
-#### zsh: command not found: firebase
-error: `zsh: command not found: firebase` when running `firebase login`
+#### **MIME Type Mismatch Error**
+* **Keywords**: `Git`, `Docker`, `Application`
+* **Problem**: `Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html"`.
+* **Root Cause**: This happens when a script in `index.html` tries to `import` another file (e.g., `import './config.js'`). The browser asks the server for that file, but the server can't find it in its public directory. As a fallback, the server sends the `index.html` page instead. The browser receives HTML when it expected JavaScript and throws the error.
+* **Solution**: Ensure the file being imported exists in the correct public-facing directory where the server can find it. For local development, this may involve creating a build script (e.g., `npm run build:local`) that copies a private, git-ignored file into the public directory at runtime.
 
-explanation: The Docker container has its own `firebase-tools` installation just to run the application. The host machine (your computer) needs its own separate installation to manage the project, authenticate you, and interact with the cloud.
+#### **Bare Module & Named Export Errors**
+* **Keywords**: `Firebase`, `Application`
+* **Problem**: The application script fails to run due to various module-related errors.
+* **Solutions**:
+    1.  **Bare Module Imports**: A `TypeError` (`Failed to resolve module specifier "firebase/app"`) was fixed by changing the import to use the full CDN URL, as browsers don't natively support bare module specifiers without a bundler.
+    2.  **Named Export Mismatch**: A `SyntaxError` (`does not provide an export named 'API_KEY'`) was fixed by changing the import name (e.g., `import { geminiApiKey } ...`) to exactly match the variable name being exported from the module.
 
-solution: Install `firebase-tools` globally on your host machine.
-```bash
-npm install -g firebase-tools
-```
+### **Application (`dialecto`): `feat/anonymous-translations`**
 
-#### Unsupported engine on npm install
-error:
-```bash
-npm warn EBADENGINE Unsupported engine { ... }
-```
+---
 
-explanation:
-This warning appears when you are using a very new version of Node.js that a dependency of `firebase-tools` has not yet officially declared support for. It is just a warning, and the installation will likely work correctly.
+#### **Initial Authentication Failure**
+* **Keywords**: `Firebase`, `Application`
+* **Problem**: On first page load, new users were presented with a user-facing `"Authentication failed"` error.
+* **Root Cause**: The script was executing fallback logic, initializing Firebase with placeholder `"DEMO"` credentials.
+* **Solution**: Replaced the demo config with the correct Firebase project credentials.
 
-solutions:
-(1) **[Do Nothing]** If the install succeeds, you can probably proceed without issues.
-(2) **[Recommended]** Use a Node Version Manager (nvm) to switch to a stable, Long-Term Support (LTS) version of Node (e.g., 22, 20, 18).
-```bash
-# Install nvm
-curl -o- [https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh](https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh) | bash
-# Close and reopen terminal
-nvm install 22
-nvm use 22
-npm install -g firebase-tools
-```
+#### **Could not authenticate. History will not be saved.**
+* **Keywords**: `GitHub`, `CI/CD`, `Application`
+* **Problem**: The deployed preview or live site shows this custom error message.
+* **Root Cause**: This is an application-level error indicating the deployed code is trying to use a service (like Gemini) but is missing the required secret API key. The live site, built by a GitHub Action, does not have access to your local configuration files. It is using a placeholder config file that was checked into Git.
+* **Solution**: Ensure that a CI/CD `build` step is correctly configured to inject the `GEMINI_API_KEY` from GitHub Secrets into a configuration file (`public/config.js`) that the deployed application can use. The file in the repository should only be a template (e.g., `export const geminiApiKey = '${GEMINI_API_KEY}'`), not contain a real key.
 
-#### Cannot start Emulator without a project
-error: 
-`Error: Cannot start the Authentication Emulator without a project: run 'firebase init' or provide the --project flag`
+#### **Firestore Pathing Error**
+* **Keywords**: `Firebase`, `Application`
+* **Problem**: After fixing the auth key, the app threw `400 Bad Request` errors when trying to connect to Firestore.
+* **Root Cause**: The Application ID (`appId`) used to construct the database path was a placeholder (`'default-app-id'`).
+* **Solution**: Replaced the placeholder `appId` with the correct ID from the Firebase project.
 
-explanation: 
-The Firebase Emulators inside the container need to know which Firebase project they are supposed to be emulating. This is defined in a `.firebaserc` file, which is created by the `firebase init` command. This is a one-time setup step per project on your host machine.
+#### **Firestore Database Connection Failure**
+* **Keywords**: `Firebase`, `Application`
+* **Problem**: Even with correct credentials, `400 Bad Request` errors from Firestore persisted.
+* **Root Cause**: The Firestore database itself had never been created in the Firebase project console.
+* **Solution**: Created the Firestore database in the Firebase console, starting it in "Test Mode".
 
-solution:
-1. Run `firebase init` from your project directory on your host machine.
-2. Follow the prompts:
-    - Choose **"Use an existing project"** and select your project from the list.
-    - Select the features you need (e.g., Hosting, Emulators).
-    - Say **NO** when asked to overwrite existing files like `firebase.json` or `index.html`.
-3. This will create a `.firebaserc` file that links your folder to your Firebase project ID.
-4. Rebuild your Docker image so this new file is copied into the container.
-  ```bash
-  docker-compose up --build
-  ```
-
-#### Live Site Not Found
-error: Visiting the live URL (e.g., `your-project.web.app`) shows a "Site Not Found" page.
-
-explanation:
-This is expected if you haven't deployed yet. The `docker-compose up` command only starts the emulators on your **local machine**. It does not deploy your site to the internet. Your live URL will only work after you have successfully deployed your code to Firebase's servers.
-
-solution:
-With a CI/CD pipeline set up, the solution is to merge your changes to the main branch.
-1. Push your feature branch to GitHub.
-2. Open a Pull Request.
-3. Get the checks to pass.
-4. **Merge the Pull Request.** The merge will trigger the GitHub Action that deploys your site to the live URL.
-
-### github & git
-#### Checks failed during Pull Request
-error: `npm ERR! Missing script: "build"` followed by `Error: Process completed with exit code 1.`
-
-explanation:
-The GitHub Action workflow is configured to run `npm ci && npm run build`. This error means that when `npm` looked inside your `package.json`, it could not find a script with the name `"build"`. You must define what this command does.
-
-solution:
-Add a `"build"` script to the `"scripts"` section of your `package.json` file.
-* **If you have no build step (simple static site):** A placeholder script is sufficient.
-  ```json
-  "scripts": {
-    "build": "echo 'No build step required. Skipping...'"
-  }
-  ```
-* **If you need to inject secrets (like an API key):** The build script needs to perform an action. This example creates a `config.js` file using a secret from the CI environment.
-  ```json
-  "scripts": {
-    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
-  }
-  ```
-After adding the script, commit and push the `package.json` changes to your branch. The GitHub Action will re-run automatically.
-
-#### Merge Conflicts During Pull Request
-error: The GitHub UI shows `This branch has conflicts that must be resolved` and the merge button is grayed out.
-
-explanation:
-This is a normal part of using Git. It happens when two branches (e.g., `main` and your feature branch) have made different changes to the same lines of the same file. Git doesn't know which change is correct, so it stops and asks a human to resolve the dispute. This commonly happens when your feature branch is based on an old version of the `main` branch.
-
-solution:
-Resolve the conflicts on your local machine, where you have better tools.
-1.  **Commit any current work** on your branch: `git add .` and `git commit -m "wip: saving before merge"`.
-2.  **Get the latest `main` branch:**
-    ```bash
-    git checkout main
-    git pull origin main
-    ```
-3.  **Go back to your branch and start the merge:**
-    ```bash
-    git checkout your-feature-branch-name
-    git merge main
-    ```
-4.  **Resolve Conflicts in VS Code:** Your terminal will now show an error. Open the project in VS Code. It will highlight the conflicting files.
-    - Open each conflicting file.
-    - Use the `Accept Current`, `Accept Incoming`, or `Accept Both` buttons provided by the editor for each conflict block. Manually edit the file if necessary to create the final correct version.
-    - When a file is perfect, save it.
-5.  **Mark as Resolved:** After fixing a file, you must tell Git it's resolved by staging it.
-    ```bash
-    git add .
-    ```
-6.  **Finalize the Merge:** Run `git commit`. A text editor will open with a default merge message. Simply save and close the editor to finalize the commit.
-7.  **Push the Fix:** Push your now-resolved branch to GitHub.
-    ```bash
-    git push
-    ```
-    The conflict warning on the Pull Request will disappear.
-
-### dialecto site
-#### Could not authenticate. History will not be saved.
-error: A custom error message appears on the live or preview site, indicating a failure to connect to a service like an AI/LLM API.
-
-explanation:
-This is an application-level error, not a Firebase error. It means the deployed application code is trying to use a service but is missing the required secret API key. The live site, built by a GitHub Action, has no access to your local configuration files.
-
-(possible) solution:
-Securely provide the API key to the application during the build process using GitHub Repository Secrets.
-1.  **Add the Secret to GitHub:** Go to your repo's `Settings` > `Secrets and variables` > `Actions`. Create a `New repository secret` (e.g., `GEMINI_API_KEY`) and paste your key.
-2.  **Update Application Code:** Modify your JavaScript to import the key from a file that will be generated during the build (e.g., `import { API_KEY } from './config.js'`).
-3.  **Update `package.json` build script:** Create a script that generates the config file using the secret.
-    ```json
-    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js"
-    ```
-4.  **Update Workflow `.yml` files:** In both `merge.yml` and `pull-request.yml`, pass the secret to the build step using an `env` block.
-    ```yaml
-    - run: npm ci && npm run build
-      env:
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-    ```
-5.  **Commit and Push:** Save all changes and push them to GitHub to trigger the workflow.
+#### **Final Translation API Call Failure**
+* **Keywords**: `Application`
+* **Problem**: The final translation call failed with a `ReferenceError: apiKey is not defined`.
+* **Root Cause**: The functions calling the Gemini API were using the wrong variable name (`apiKey`) instead of the correctly imported `geminiApiKey`.
+* **Solution**: Replaced the incorrect variable with the correct `geminiApiKey` variable where the Gemini API is called.
