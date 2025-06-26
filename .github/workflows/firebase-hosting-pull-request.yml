@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build local config from GitHub Secret
+        run: |
+          mkdir -p src
+          echo "export const geminiApiKey = '${{ secrets.GEMINI_API_KEY }}';" > src/config.local.js
       - run: npm ci && npm run build
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
