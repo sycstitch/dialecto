@@ -4,7 +4,8 @@
   "description": "LLM Two Way Translator",
   "scripts": {
     "start": "firebase emulators:start --only hosting",
-    "build": "echo \"export const API_KEY = '${GEMINI_API_KEY}';\" > public/config.js",
+    "build:local": "cp src/config.local.js public/config.js",
+    "build": "npm run build:local",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
