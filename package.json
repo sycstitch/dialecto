@@ -5,7 +5,7 @@
   "scripts": {
     "start": "firebase emulators:start --only hosting",
     "build:local": "cp src/config.local.js public/config.js",
-    "build": "npm run build:local && npm start",
+    "build": "npm run build:local",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
