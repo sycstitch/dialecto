@@ -267,10 +267,16 @@ AHORA (fix/firebase-duplicate-app):
     import { getFirestore } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
     ```
 
-2.  **Re-export the Gemini API key** from `config.js`.
+2.  **Import then re-export the Gemini API key** from `config.js`.
     ```javascript
-    export { geminiApiKey } from './config.js';
+        import { geminiApiKey } from './config.js';
+        export { geminiApiKey };
     ```
+    - initially i tried combining both lines into one like below, i received a `geminiApiKey is not defined` console error, so i just split them for now.
+        ```javascript
+        export { geminiApiKey } from './config.js';
+        ```
+
 
 3.  **Initialize and export** all the core Firebase services:
     ```javascript
@@ -300,12 +306,6 @@ AHORA (fix/firebase-duplicate-app):
     import { signInAnonymously, onAuthStateChanged } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js)";
     import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
     ```
-
-Uncaught ReferenceError: geminiApiKey is not defined
-    at main.js:34:45
-
-import { geminiApiKey } from './config.js';
-export { geminiApiKey };
 
 
 helpers.ts:333 

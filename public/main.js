@@ -3,7 +3,8 @@
 // Import the secret key from the config file that our build process will create.
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-export { geminiApiKey } from './config.js';
+import { geminiApiKey } from './config.js';
+export { geminiApiKey };
 
 // Import Firebase modules
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
