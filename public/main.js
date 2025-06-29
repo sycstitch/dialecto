@@ -1,7 +1,10 @@
 // public/main.js
 
 // Import the secret key from the config file that our build process will create.
-import { geminiApiKey } from '../config.js';
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { geminiApiKey } from './config.js';
+export { geminiApiKey };
 
 // Import Firebase modules
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -19,8 +22,10 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+export const app = initializeApp(firebaseConfig);
+export const analytics = getAnalytics(app); // currently not used in favor of google analytics
+export const auth = getAuth(app);
+export const db = getFirestore(app);
 
 // Now, the Gemini API Key is also available in this file
 // You can use it to initialize the Gemini client.

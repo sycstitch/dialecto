@@ -134,25 +134,19 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-        import { geminiApiKey } from './config.js';
+        // Get services and keys from our main setup file
+        import { app, auth, db, geminiApiKey } from "./main.js";
+
+        // Get functions from the Firebase SDK
+        import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // --- Firebase Configuration ---
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", authDomain: "dialecto-2e045.firebaseapp.com", projectId: "dialecto-2e045" };
         const appId = typeof __app_id !== 'undefined' ? __app_id : '1:210434286453:web:7ffe575f1ef7074c4f293c';
 
-        // --- Firebase Initialization ---
-        let app, auth, db, userId;
-        try {
-            app = initializeApp(firebaseConfig);
-            auth = getAuth(app);
-            db = getFirestore(app);
-        } catch (e) {
-            console.error("Firebase initialization failed:", e);
-            showMessage("Could not connect to the backend service. History features will be disabled.");
-        }
+        // --- User Initialization ---
+        let userId;
 
         // --- DOM Elements ---
         const ui = {
@@ -279,7 +273,7 @@
         async function handleTranslation() {
             // Guard against running translation before user is authenticated
             if (!userId) {
-                showMessage("Authentication is initializing. Please wait a moment and try again.");
+                showMessage("Authentication is initializing. Please check your internet connection and try again in a moment.");
                 return;
             }
 

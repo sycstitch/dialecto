@@ -187,3 +187,563 @@ When something goes wrong on a web page, the first step is always to open the br
 * **Problem**: The final translation call failed with a `ReferenceError: apiKey is not defined`.
 * **Root Cause**: The functions calling the Gemini API were using the wrong variable name (`apiKey`) instead of the correctly imported `geminiApiKey`.
 * **Solution**: Replaced the incorrect variable with the correct `geminiApiKey` variable where the Gemini API is called.
+
+
+
+
+
+
+---
+
+AHORA (fix/firebase-duplicate-app):
+
+- error
+    ```bash
+    Uncaught FirebaseError: Firebase: Firebase App named '[DEFAULT]' already exists with different options or config (app/duplicate-app).
+        at initializeApp (api.ts:167:27)
+        at main.js:22:13
+    ```
+
+1. research
+    - [github issue](https://github.com/vercel/next.js/issues/1999)
+        - github comment: the issue is due to calling the initialize method of firebase more than multiple times . me had this same issue . and i could fix it by restricting the initialize method call more than once . make the firebase configurations in one class and make it as singleton class .
+        - github comment: I am new to firebase and a recent web developer. I had this issue. My issue was caused by linking my javascript file in both the head and in the body of my html file. I specifically had both firebase and js script tags in the html head and another js script tag at the end of the body tag. My fix was to delete all script tags from the head and put them at the bottom of the body.
+
+        - i also saw these solutions:
+            - [solution 1](https://github.com/vercel/next.js/issues/1999#issuecomment-326805233)
+            - [solution 2](https://github.com/vercel/next.js/issues/1999#issuecomment-371721118)
+
+        - but eh...judging from the first two comments, i figured it was more simple that. tbh, i could clearly see that i was both importing firebase and initializing the app twice (seen in next step). well i'd only have to remove one of them right? vamos.
+
+2. investigate code
+    - found the lines dealing with importing and initializing firebase
+        - index.html:
+            - (line 137) `import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";`
+            - (line 149) `"app = initializeApp(firebaseConfig);"`
+            - (line 511) `<script type="module" src="main.js"></script>`
+        - main.js:
+            - (line 7) import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+            - (line 22) const app = initializeApp(firebaseConfig);
+
+3. so which implementation do i keep?
+    the browser loads index.html first, which loads main.js after (line 511). so `initializeApp` was called once in index.html (line 149), then again when loading main.js that has the second call in it.
+
+    well, i thought i should keep it in main.js and remove the import and initialization from index.html. when i first started with firebase, it gave me js code, the same code i have in main.js, so i assumed that's where they wanted me to keep it. i'd only keep it in index.html if i did allll my code in this one html file, right? plus it makes sense that main.js would be the central point for the application's setup, and index.html for the structure and loading that main script.
+
+    actions i was sure of:
+    - delete line 137: import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    - delete line 149: app = initializeApp(firebaseConfig);
+
+    actions i wasn't sure of:
+    - what to do with the `app` variable in index.html (line 149) bc idk how to call the `app` variable if it's defined in main.js (basically how to call a variable that's in another file)
+
+4. how do i call a variable that's in another file?
+    - well in main.js i see this line: import { geminiApiKey } from '../config.js';. import receives the variable, so maybe the line `const app = initializeApp(firebaseConfig);` should have the keyword `export` in front?
+        - [node.js documentation](https://nodejs.org/api/esm.html#import-statements) - checks out
+
+5. sooo if `app` is should be in main.js, then maybe it's not the only one... 
+    - of course `auth` and `db` should move to main.js as their variables won't change any time soon.
+    - given that `app` is a constant in main.js, `auth` and `db` should be constants too.
+    - `userId` on the other hand seems like it'd be dynamic and therefore stay in index.html (`let userId;`):
+        - every user is different, so it's used to manage the user's session, as seen in multiple functions in index.html
+        - don't see an import statement for any regarding userID
+
+6. since those variables are being moved to main.js, the import statements will change.
+    - initially i thought that moving the entire import statements would suffice, but geminiai brought up a good point - A file should only import the tools that it directly uses - a key point for modular code.
+    - instead of move the entire statements, they'll be split like so:
+        - main.js only *creates* the core services, so it only needs the 'getter' functions: initializeApp, getAnalytics, getAuth, and getFirestore
+        - index.html *uses* the services to handle user interaction. it needs sign users in (signInAnonymously), listen for auth changes (onAuthStateChanged), and save data (addDoc)
+
+7. update config.js inconsistency (wait...why do i have two different paths to config.js? which one makes the app work?)
+    - spoiler alert, it was the one in index.html. When you are importing one file from another in the same directory, you use the relative path `./`.
+    - even after that change, it should go into main.js anyway since it's dealing with app configuration and not user configuration.
+
+8. full solution in order
+### In `public/main.js`
+
+1.  **Add imports** for the Firebase services you need to initialize:
+    ```javascript
+    import { getAuth } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js)";
+    import { getFirestore } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
+    ```
+
+2.  **Import then re-export the Gemini API key** from `config.js`.
+    ```javascript
+        import { geminiApiKey } from './config.js';
+        export { geminiApiKey };
+    ```
+    - initially i tried combining both lines into one like below, i received a `geminiApiKey is not defined` console error, so i just split them for now.
+        ```javascript
+        export { geminiApiKey } from './config.js';
+        ```
+
+
+3.  **Initialize and export** all the core Firebase services:
+    ```javascript
+    export const app = initializeApp(firebaseConfig);
+    export const analytics = getAnalytics(app); // This was already here
+    export const auth = getAuth(app); // Add this line
+    export const db = getFirestore(app); // Add this line
+    ```
+
+### In `public/index.html`
+
+1.  **Delete** the old Firebase initialization code inside the main `<script>` tag. This includes:
+    * The `import { initializeApp } ...` line.
+    * The entire `try...catch` block that was initializing `app`, `auth`, and `db`.
+
+2.  **Change the variable declaration** from `let app, auth, db, userId;` to just:
+    ```javascript
+    let userId;
+    ```
+
+3.  **Replace the old imports** with this clean block that gets everything you need from the right places:
+    ```javascript
+    // Get services and keys from our main setup file
+    import { app, auth, db, geminiApiKey } from "./main.js";
+
+    // Get functions from the Firebase SDK
+    import { signInAnonymously, onAuthStateChanged } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js)";
+    import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
+    ```
+
+
+helpers.ts:333 
+ GET https://www.googletagmanager.com/gtag/js?l=dataLayer&id=G-LKQJ0FS0Q2 net::ERR_BLOCKED_BY_CONTENT_BLOCKER
+insertScriptTag	@	helpers.ts:333
+_initializeAnalytics	@	initialize-analytics.ts:130
+await in _initializeAnalytics		
+factory	@	factory.ts:234
+(anonymous)	@	index.ts:54
+getOrInitializeService	@	provider.ts:318
+initialize	@	provider.ts:242
+initializeAnalytics	@	api.ts:127
+getAnalytics	@	api.ts:95
+(anonymous)	@	main.js:24
+
+
+# other errors that pop up after a few minutes
+1. error: GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
+    webchannel_blob_es2018.js:52 
+    GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
+    e.send	@	webchannel_blob_es2018.js:52
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+
+2. error: GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…rpc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=51&CI=1&TYPE=xmlhttp&zx=pv240xfgv0l&t=1 400 (Bad Request)
+    webchannel_blob_es2018.js:52 
+    GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…rpc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=51&CI=1&TYPE=xmlhttp&zx=pv240xfgv0l&t=1 400 (Bad Request)
+    e.send	@	webchannel_blob_es2018.js:52
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.ga	@	webchannel_blob_es2018.js:56
+    Promise.catch		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Sa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    e.send	@	webchannel_blob_es2018.js:53
+    e.ea	@	webchannel_blob_es2018.js:60
+    Jb	@	webchannel_blob_es2018.js:26
+    fd	@	webchannel_blob_es2018.js:76
+    e.Fa	@	webchannel_blob_es2018.js:75
+    Da	@	webchannel_blob_es2018.js:14
+    Promise.then		
+    g	@	webchannel_blob_es2018.js:14
+    ec	@	webchannel_blob_es2018.js:75
+    Ub	@	webchannel_blob_es2018.js:77
+    M.Y	@	webchannel_blob_es2018.js:65
+    M.ca	@	webchannel_blob_es2018.js:31
+    ab	@	webchannel_blob_es2018.js:25
+    F	@	webchannel_blob_es2018.js:23
+    Wc	@	webchannel_blob_es2018.js:62
+    e.bb	@	webchannel_blob_es2018.js:63
+    e.Ea	@	webchannel_blob_es2018.js:63
+    Lc	@	webchannel_blob_es2018.js:57
+    Mc	@	webchannel_blob_es2018.js:57
+    e.Pa	@	webchannel_blob_es2018.js:55
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+    Promise.then		
+    Nc	@	webchannel_blob_es2018.js:56
+    e.Pa	@	webchannel_blob_es2018.js:56
+
+3. error: [2025-06-28T00:04:04.859Z]  @firebase/firestore: Firestore (10.12.2): WebChannelConnection RPC 'Listen' stream 0x8d89adad transport errored:
+    [2025-06-28T00:04:04.859Z]  @firebase/firestore: Firestore (10.12.2): WebChannelConnection RPC 'Listen' stream 0x8d89adad transport errored: 
+    jd {type: 'c', target: Y, g: Y, defaultPrevented: false, status: 1}
+    defaultLogHandler	@	logger.ts:117
+    warn	@	logger.ts:209
+    __PRIVATE_logWarn	@	log.ts:76
+    (anonymous)	@	webchannel_connection.ts:330
+    (anonymous)	@	webchannel_connection.ts:299
+
+
