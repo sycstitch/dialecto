@@ -755,3 +755,27 @@ Date: 06/30/2025 -
 - user upgrades to permanent user but ui remains the same as before login (still shows user id and 'sign in with google')
     - fix: displayName doesn't exist bc user isn't able to set it nor does the app set it for them.
         - will probably implement an update to automatically set the displayName as their first name like many apps do nowadays
+
+for later:
+- display user name from google account
+    - try code below:
+        // Ask for user's name and photo
+        provider.addScope('profile');
+- "could not sign into google" even though it seems to have logged in the user.
+    - recreate: sign in, sign out, then back in
+    - error:
+        app.js:118 Error linking account: FirebaseError: Firebase: Error (auth/provider-already-linked).
+            at createErrorInternal (assert.ts:171:7)
+            at _assert (assert.ts:271:17)
+            at _assertLinkedStatus (link_unlink.ts:86:23)
+            at async linkWithCredential (credential.ts:101:10)
+            at async HTMLButtonElement.handleSignIn (app.js:112:9)
+    - user side:
+        - "signed in as: <email>" displayed (expected)
+        - anon id displayed (unexpected)
+        - "sign out" button is displayed (expected)
+    - code immediately tries to link anon id to google account without first checking if the account is already linked to one
+        - should i 
+            - change the initial sign in process by not assigning the user an anon id off the bat OR
+            - do a check in the code
+- 'popup' implementation looks more like a 'redirect'

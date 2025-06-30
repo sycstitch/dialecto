@@ -8,7 +8,7 @@ import { //Authentication
     signInAnonymously,
     signInWithPopup,
     GoogleAuthProvider,
-    linkWithPopup,
+    linkWithCredential,
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -100,9 +100,14 @@ onAuthStateChanged(auth, async (user) => {
 // Linking anon account to Google account
 async function handleSignIn() {
     const provider = new GoogleAuthProvider();
+
     try {
-        // Link the current anonymous user to the Google account
-        const result = await linkWithPopup(auth.currentUser, provider);
+        // Start sign in process
+        const result = await signInWithPopup(auth, provider);
+
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        await linkWithCredential(auth.currentUser, credential);
+
         console.log("Anonymous account successfully upgraded to a permanent user.", result.user);
         showMessage(`Welcome, ${result.user.displayName}! Your history has been saved.`, false);
     } catch (error) {
