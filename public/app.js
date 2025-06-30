@@ -4,8 +4,15 @@
 import { app, auth, db, geminiApiKey } from "./main.js";
 
 // Get functions from the Firebase SDK
-import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { //Authentication
+    signInAnonymously,
+    signInWithPopup,
+    GoogleAuthProvider,
+    linkWithCredential,
+    signOut,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"; //Database
 
 // --- Firebase Configuration ---
 const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", authDomain: "dialecto-2e045.firebaseapp.com", projectId: "dialecto-2e045" };
@@ -13,6 +20,7 @@ const appId = typeof __app_id !== 'undefined' ? __app_id : '1:210434286453:web:7
 
 // --- User Initialization ---
 let userId;
+let translationsListener = null;
 
 // --- DOM Elements ---
 const ui = {
@@ -30,9 +38,14 @@ const ui = {
     messageText: document.getElementById('message-text'),
     translationCount: document.getElementById('translation-count'),
     userIdDisplay: document.getElementById('user-id-display'),
+    // Theme
     themeToggleBtn: document.getElementById('theme-toggle-btn'),
     themeIconLight: document.getElementById('theme-icon-light'),
-    themeIconDark: document.getElementById('theme-icon-dark')
+    themeIconDark: document.getElementById('theme-icon-dark'),
+    // Authentication
+    userStatus: document.getElementById('user-status'),
+    loginBtn: document.getElementById('login-btn'),
+    logoutBtn: document.getElementById('logout-btn'),
 };
 
 const MIN_TRANSLATIONS_FOR_ANALYSIS = 3;
@@ -60,21 +73,70 @@ updateThemeIcon(currentTheme);
 onAuthStateChanged(auth, async (user) => {
     if (user) {
         userId = user.uid;
-        ui.userIdDisplay.textContent = `User ID: ${userId}`;
+
+        if (user.isAnonymous) {
+            // User is anonymous
+            ui.userStatus.textContent = "Using as Guest.";
+            ui.userIdDisplay.textContent = `User ID: ${userId}`;
+            ui.loginBtn.classList.remove('hidden');
+            ui.logoutBtn.classList.add('hidden');
+        } else {
+            // User is a permanent user (e.g., signed in with Google)
+            ui.userStatus.textContent = `Signed in as: ${user.displayName || user.email}`;
+            ui.loginBtn.classList.add('hidden');
+            ui.logoutBtn.classList.remove('hidden');
+        }
+
         listenToTranslations(); // Start listening for history changes
     } else {
-          try {
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                await signInWithCustomToken(auth, __initial_auth_token);
-            } else {
-                await signInAnonymously(auth);
-            }
-        } catch (error) {
-            console.error("Authentication failed:", error);
-            showMessage("Could not authenticate. History will not be saved.");
-        }
+        // No user is signed in. Start a new anonymous session.
+        signInAnonymously(auth).catch(error => {
+            console.error("Anonymous sign-in failed:", error);
+            showMessage("Could not start a session. History will not be saved.");
+        });
     }
 });
+
+// Linking anon account to Google account
+async function handleSignIn() {
+    const provider = new GoogleAuthProvider();
+
+    try {
+        // Start sign in process
+        const result = await signInWithPopup(auth, provider);
+
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        await linkWithCredential(auth.currentUser, credential);
+
+        console.log("Anonymous account successfully upgraded to a permanent user.", result.user);
+        showMessage(`Welcome, ${result.user.displayName}! Your history has been saved.`, false);
+    } catch (error) {
+        // Handle errors, e.g., if the user's email is already in use
+        console.error("Error linking account:", error);
+        if (error.code === 'auth/credential-already-in-use') {
+             showMessage("This Google account is already in use. Please sign in directly if you have an existing account.");
+             // In a more advanced flow, you would handle signing in with the existing credential
+             // and merging data, but for now, this message is sufficient.
+        } else {
+            showMessage("Could not sign in with Google.");
+        }
+    }
+}
+
+// Signs out, then onAuthStateChanged handler creates new anon session.
+async function signOutUser() {
+    try {
+        await signOut(auth);
+        // Clear old data when signing out
+        if (translationsListener) translationsListener();
+        updateTranslationCount(0);
+        ui.analysisResults.innerHTML = '';
+        showMessage("You have been signed out.", false);
+    } catch (error) {
+        console.error("Sign out failed:", error);
+        showMessage("Failed to sign out.");
+    }
+}
 
 // --- UI Initialization ---
 function initializeUI() {
@@ -85,6 +147,9 @@ function initializeUI() {
     ui.swapBtn.addEventListener('click', swapLanguagesAndText);
     ui.analyzeBtn.addEventListener('click', handleHistoryAnalysis);
     ui.themeToggleBtn.addEventListener('click', handleThemeToggle);
+
+    ui.loginBtn.addEventListener('click', handleSignIn);
+    ui.logoutBtn.addEventListener('click', signOutUser);
 }
 
 function showMessage(message, isError = true) {

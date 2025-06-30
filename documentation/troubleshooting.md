@@ -195,7 +195,7 @@ When something goes wrong on a web page, the first step is always to open the br
 
 ---
 
-AHORA (fix/firebase-duplicate-app):
+## (fix/firebase-duplicate-app):
 
 - error
     ```bash
@@ -322,7 +322,7 @@ getAnalytics	@	api.ts:95
 (anonymous)	@	main.js:24
 
 
-# other errors that pop up after a few minutes
+## other errors that pop up after a few minutes
 1. error: GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
     webchannel_blob_es2018.js:52 
     GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
@@ -747,3 +747,35 @@ getAnalytics	@	api.ts:95
     (anonymous)	@	webchannel_connection.ts:299
 
 
+## (feat/auth-providers) 
+Date: 06/30/2025 - 
+
+- 'Could not sign in with Google.' error when i clicked the button to sign in
+    - fix: enabled google as an authentication method in firebase
+- user upgrades to permanent user but ui remains the same as before login (still shows user id and 'sign in with google')
+    - fix: displayName doesn't exist bc user isn't able to set it nor does the app set it for them.
+        - will probably implement an update to automatically set the displayName as their first name like many apps do nowadays
+
+for later:
+- display user name from google account
+    - try code below:
+        // Ask for user's name and photo
+        provider.addScope('profile');
+- "could not sign into google" even though it seems to have logged in the user.
+    - recreate: sign in, sign out, then back in
+    - error:
+        app.js:118 Error linking account: FirebaseError: Firebase: Error (auth/provider-already-linked).
+            at createErrorInternal (assert.ts:171:7)
+            at _assert (assert.ts:271:17)
+            at _assertLinkedStatus (link_unlink.ts:86:23)
+            at async linkWithCredential (credential.ts:101:10)
+            at async HTMLButtonElement.handleSignIn (app.js:112:9)
+    - user side:
+        - "signed in as: <email>" displayed (expected)
+        - anon id displayed (unexpected)
+        - "sign out" button is displayed (expected)
+    - code immediately tries to link anon id to google account without first checking if the account is already linked to one
+        - should i 
+            - change the initial sign in process by not assigning the user an anon id off the bat OR
+            - do a check in the code
+- 'popup' implementation looks more like a 'redirect'
