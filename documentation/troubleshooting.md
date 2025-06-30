@@ -195,7 +195,7 @@ When something goes wrong on a web page, the first step is always to open the br
 
 ---
 
-AHORA (fix/firebase-duplicate-app):
+## (fix/firebase-duplicate-app):
 
 - error
     ```bash
@@ -322,7 +322,7 @@ getAnalytics	@	api.ts:95
 (anonymous)	@	main.js:24
 
 
-# other errors that pop up after a few minutes
+## other errors that pop up after a few minutes
 1. error: GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
     webchannel_blob_es2018.js:52 
     GET https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/chann…pc&SID=x7dB0G-hK2XHpe218vFrRQ&AID=50&CI=1&TYPE=xmlhttp&zx=4v22djv555n2&t=1 net::ERR_QUIC_PROTOCOL_ERROR 200 (OK)
@@ -747,3 +747,11 @@ getAnalytics	@	api.ts:95
     (anonymous)	@	webchannel_connection.ts:299
 
 
+## (feat/auth-providers) 
+Date: 06/30/2025 - 
+
+- 'Could not sign in with Google.' error when i clicked the button to sign in
+    - fix: enabled google as an authentication method in firebase
+- user upgrades to permanent user but ui remains the same as before login (still shows user id and 'sign in with google')
+    - fix: displayName doesn't exist bc user isn't able to set it nor does the app set it for them.
+        - will probably implement an update to automatically set the displayName as their first name like many apps do nowadays
