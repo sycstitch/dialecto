@@ -4,7 +4,7 @@ This document outlines the development process, technical architecture, and trou
 
 ## Project Summary
 
-Dialecto is a specialized language translator with an initial focus on Dominican Spanish. The goal is to create a high-quality translation tool that also serves as a language-learning assistant. The application is built on the Firebase platform and is designed from the ground up using modern, professional development practices, including containerization with Docker and a complete CI/CD pipeline for automated testing and deployment.
+Dialecto is a language translator that also serves as a language-learning assistant. My goal is to add real support for dialects such as AAVE and Dominican Spanish; today, any dialect handling comes from the Gemini model itself. The application is built on the Firebase platform and is designed from the ground up using modern, professional development practices, including containerization with Docker and a CI/CD pipeline for automated preview and production deployment.
 
 ## Key Accomplishments & Skills Demonstrated
 
@@ -21,7 +21,6 @@ Dialecto is a specialized language translator with an initial focus on Dominican
 * **Professional Git Strategy:** Instituted a professional Git workflow using feature branches for all new work, ensuring the `main` branch remains stable and production-ready at all times.
 * **Pull Request Lifecycle:** Mastered the full Pull Request lifecycle, from creation and review to resolving automated check failures.
 * **Merge Conflict Resolution:** Successfully navigated and resolved complex merge conflicts using command-line tools, demonstrating a deep understanding of Git's merge mechanics.
-* **Branch Protection:** Secured the `main` branch by implementing protection rules, requiring pull requests, passing status checks, and preventing force pushes to maintain repository integrity.
 * **Issue Tracking:** Utilized GitHub Issues to document bugs, plan features, and create a clear, auditable history of work.
 
 ### 3. Full-Stack Application Architecture

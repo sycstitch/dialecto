@@ -1,3 +1,62 @@
+# Dialecto
+
+![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-20.x-green?style=for-the-badge&logo=node.js&logoColor=white)
+![Gemini AI](https://img.shields.io/badge/Gemini%20AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+[![CI/CD](https://img.shields.io/github/actions/workflow/status/sycstitch/dialecto/firebase-hosting-merge.yml?branch=main&style=for-the-badge&label=CI%2FCD)](https://github.com/sycstitch/dialecto/actions/workflows/firebase-hosting-merge.yml)
+![Firebase](https://img.shields.io/badge/Firebase-Deployed-orange?style=for-the-badge&logo=firebase&logoColor=white)
+
+A two-way translator that turns my translation history into vocabulary and grammar study points. It runs on Gemini through Firebase.
+
+**▶ Try it: [dialecto-2e045.web.app](https://dialecto-2e045.web.app)**
+
+## What It Does
+
+- Translates between English, Spanish, French, German, Japanese, Italian and Portuguese
+- Saves history under an anonymous account
+- After at least 3 translations, analyzes the history and suggests what to study
+
+### About dialects
+
+Dialecto's focus is how translators handle AAVE and Dominican Spanish. **It doesn't have dialect-specific logic yet.** The prompt asks Gemini to translate between the languages listed above, so any dialect handling comes from the model itself. Building real dialect support is the direction I want to take it.
+
+## Demo
+
+![Translating on desktop](media/demos/computer-demo-1.gif)
+
+| Recommendations on desktop | Recommendations on phone |
+| :--: | :--: |
+| <img src="media/demos/computer-demo-2.jpg" alt="Study recommendations on desktop" width="480"> | <img src="media/demos/recommendations-phone-1.jpg" alt="Study recommendations on a phone" width="200"> |
+
+📱 [Phone demo on YouTube](https://youtube.com/shorts/9YXpPo1dNyo?feature=share)
+
+## Dialect Examples
+
+These are a few phrases I compared in July 2025, when the app used `gemini-2.0-flash`. They're hand-picked examples, not a benchmark, and both tools may answer differently today.
+
+| Phrase | Dialecto | Google Translate |
+| :-- | :--: | :--: |
+| "under em" | <img src="media/comparisons/dialecto-aave-1.jpg" alt="Dialecto result" width="260"> | <img src="media/comparisons/google-translate-aave-1.png" alt="Google Translate result" width="300"> |
+| "bust that corner" | <img src="media/comparisons/dialecto-aave-2.jpg" alt="Dialecto result" width="260"> | <img src="media/comparisons/google-translate-aave-2.png" alt="Google Translate result" width="300"> |
+| "Ion wanna" | <img src="media/comparisons/dialecto-aave-3.jpg" alt="Dialecto result" width="260"> | <img src="media/comparisons/google-translate-aave-3.png" alt="Google Translate result" width="300"> |
+| "not even gon hold you" | <img src="media/comparisons/dialecto-aave-4.jpg" alt="Dialecto result" width="260"> | <img src="media/comparisons/google-translate-aave-4.png" alt="Google Translate result" width="300"> |
+
+## How It Works
+
+- **Frontend:** plain HTML and JavaScript with Tailwind CSS
+- **Translation and analysis:** Gemini (`gemini-3.5-flash-lite`) through Firebase AI Logic, so the Gemini key never reaches the browser
+- **Abuse protection:** Firebase App Check with reCAPTCHA Enterprise
+- **History:** Firestore, with rules that limit each user to their own translations
+- **Delivery:** GitHub Actions deploys a preview for each pull request and the live site on merge to `main`
+
+More detail: [skills used](documentation/skills-used.md), [troubleshooting log](documentation/troubleshooting.md), [version history](documentation/versions.md)
+
+---
+
 ## 🧪 Run the App (Local Development)
 
 ### Prerequisites
@@ -13,6 +72,8 @@ There are no keys to set up. Gemini calls go through **Firebase AI Logic**, so t
 ---
 
 ### Step 2: Run with Docker (Recommended)
+
+The page runs locally, but sign-in, history and Gemini calls still go to the live Firebase project.
 
 1. Build and run the container:
    ```bash
@@ -32,14 +93,6 @@ There are no keys to set up. Gemini calls go through **Firebase AI Logic**, so t
 
 ---
 
-### Step 3: Test Hosted Version (End User View)
-
-> This version is deployed to Firebase Hosting. App Check verifies visitors with reCAPTCHA, so no debug token is needed.
-
-🔗 [https://dialecto-2e045.web.app](https://dialecto-2e045.web.app)
-
----
-
 ## 🛠 Developer Notes
 
 To run locally without Docker:
@@ -49,36 +102,21 @@ npm install
 npm start
 ```
 
----
-
 ## 📁 Project Structure
 
 ```
 .
-├── .firebaserc
-├── .git/
-├── .github/
-│   └── workflows/
-│       ├── firebase-hosting-merge.yml
-│       └── firebase-hosting-pull-request.yml
+├── .github/workflows/     # preview and production deploys
 ├── documentation/
-│   ├── roadmap.md
-│   ├── skills-used.md
-│   ├── troubleshooting.md
-│   └── versions.md
-├── docker-compose.yml
+├── media/                 # README images
+├── public/
+│   ├── app.js             # translation, history and analysis
+│   ├── index.html
+│   └── main.js            # Firebase setup
 ├── Dockerfile
+├── docker-compose.yml
 ├── entrypoint.sh
 ├── firebase.json
 ├── firestore.rules
-├── firebase-debug.log
-├── firestore-debug.log
-├── node_modules/
-├── package.json
-├── package-lock.json
-├── public/
-│   ├── app.js
-│   ├── index.html
-│   └── main.js
-└── README.md
+└── package.json
 ```
