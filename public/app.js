@@ -1,11 +1,12 @@
 // public/app.js
 
-// Get services and keys from our main setup file
-import { app, auth, db, geminiApiKey } from "./main.js";
+// Get services from our main setup file
+import { app, auth, db, ai } from "./main.js";
 
 // Get functions from the Firebase SDK
-import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getGenerativeModel } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 
 // --- Firebase Configuration ---
 const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", authDomain: "dialecto-2e045.firebaseapp.com", projectId: "dialecto-2e045" };
@@ -14,7 +15,6 @@ const appId = typeof __app_id !== 'undefined' ? __app_id : '1:210434286453:web:7
 // --- Gemini Configuration ---
 // Google retires models regularly. Check https://ai.google.dev/gemini-api/docs/deprecations if calls start returning 404.
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiApiKey}`;
 
 // --- User Initialization ---
 let userId;
@@ -160,18 +160,9 @@ async function handleTranslation() {
 
     try {
         const prompt = `Translate the following text from ${fromLanguage} to ${toLanguage}. Provide only the translation, without any additional explanations or context. Text to translate: "${textToTranslate}"`;
-        const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
-
-        const response = await fetch(GEMINI_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
-
-        const result = await response.json();
-        const translatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        const model = getGenerativeModel(ai, { model: GEMINI_MODEL });
+        const result = await model.generateContent(prompt);
+        const translatedText = result.response.text();
 
         if (!translatedText) throw new Error("Invalid response structure from the API.");
 
@@ -181,9 +172,10 @@ async function handleTranslation() {
     } catch (error) {
         console.error("Translation Error:", error);
         let userMessage = "Failed to get translation. Please try again later.";
-        if (error.message.includes("401")) {
-            userMessage = "There was an authentication issue with the translation service. Please refresh the page and try again.";
-        } else if (error.message.includes("API request failed")) {
+        const status = error.customErrorData?.status;
+        if (status === 401 || status === 403 || error.message.includes("appCheck/")) {
+            userMessage = "This browser couldn't be verified with the translation service. Please refresh the page and try again.";
+        } else if (status) {
             userMessage = "The translation service is currently unavailable. Please try again later.";
         }
         showMessage(userMessage);
@@ -297,24 +289,22 @@ async function getAnalysisFromLLM(history, sourceLang, targetLang) {
         Return ONLY the JSON object matching the provided schema.
     `;
 
-    const payload = {
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+    const model = getGenerativeModel(ai, {
+        model: GEMINI_MODEL,
         generationConfig: {
             responseMimeType: "application/json",
             responseSchema: schema
         }
-    };
-
-    const response = await fetch(GEMINI_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
     });
 
-    if (!response.ok) throw new Error("Failed to get analysis from the AI model.");
-
-    const result = await response.json();
-    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+    let jsonText;
+    try {
+        const result = await model.generateContent(prompt);
+        jsonText = result.response.text();
+    } catch (error) {
+        console.error("Gemini request failed:", error);
+        throw new Error("Failed to get analysis from the AI model.");
+    }
 
     if (!jsonText) throw new Error("Received an empty analysis from the AI model.");
 

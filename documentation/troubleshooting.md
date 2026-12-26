@@ -137,6 +137,18 @@ When something goes wrong on a web page, the first step is always to open the br
 * **Root Cause**: The `main` branch has new changes that conflict with changes made on the feature branch.
 * **Solution**: Resolve the conflicts on your local machine by merging the latest `main` branch into your feature branch (`git merge main`), fixing the conflict markers in your editor, and then committing and pushing the resulting merge commit. For a detailed guide, see your [Personal Project Workflow](https://github.com/sycstitch/guides/blob/main/dev/personal-workflow.md#5-handling-merge-conflicts-when-they-happen).
 
+#### **Translation Fails on Localhost or a PR Preview (`403`)**
+* **Keywords**: `Firebase`, `App Check`, `Application`
+* **Problem**: Translating shows `This browser couldn't be verified with the translation service`, but the live site works.
+* **Root Cause**: App Check only accepts reCAPTCHA from the production domains. Localhost and previews use a debug token, which has to be registered first.
+* **Solution**: Copy the debug token from the browser console and add it in the Firebase console under **App Check > Apps > Manage debug tokens**, then reload. Each PR preview has its own address, so it gets a new token.
+
+#### **Gemini API Key Visible in the Live Site**
+* **Keywords**: `Firebase`, `CI/CD`, `Application`
+* **Problem**: The Gemini key could be read in `config.js` on the live site, even though it was stored in GitHub Secrets.
+* **Root Cause**: The build step wrote the secret into a file that the browser downloads. GitHub Secrets kept it out of the repo, not out of the site.
+* **Solution**: Replaced the direct Gemini calls with Firebase AI Logic and removed `config.js` along with its build step. Older entries in this file that mention `config.js` or `npm run build` describe the previous setup.
+
 ### **Browser: DevTools & Module Errors**
 
 ---
