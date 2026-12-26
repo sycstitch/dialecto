@@ -1,14 +1,12 @@
 // public/main.js
 
-// Import the secret key from the config file that our build process will create.
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { geminiApiKey } from './config.js';
-export { geminiApiKey };
-
 // Import Firebase modules
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getAI, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 
 // Your Firebase config object is safe to be here directly.
 const firebaseConfig = {
@@ -21,16 +19,33 @@ const firebaseConfig = {
   measurementId: "G-LKQJ0FS0Q2"
 };
 
+// The reCAPTCHA site key is public by design. It only works on the domains registered with it.
+const RECAPTCHA_SITE_KEY = "6LeUOFEuAAAAAIxa-vDZDEVAjP3lL7EVWbghjawg";
+const PRODUCTION_HOSTS = ["dialecto-2e045.web.app", "dialecto-2e045.firebaseapp.com"];
+
+// Localhost and PR previews can't pass reCAPTCHA, so they use a debug token instead.
+// The token is printed in the browser console and does nothing until it's registered in the Firebase console.
+if (!PRODUCTION_HOSTS.includes(location.hostname)) {
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
+
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
+
+// App Check has to start before the other services so their requests carry its token.
+initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
+  isTokenAutoRefreshEnabled: true
+});
+
 export const analytics = getAnalytics(app); // currently not used in favor of google analytics
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// Now, the Gemini API Key is also available in this file
-// You can use it to initialize the Gemini client.
-// For example:
-// const genAI = new GoogleGenerativeAI(geminiApiKey);
+// Gemini calls go through Firebase AI Logic, which keeps the Gemini key on Google's side.
+export const ai = getAI(app, {
+  backend: new GoogleAIBackend(),
+  useLimitedUseAppCheckTokens: true // a fresh token per request, so a captured one can't be reused
+});
 
 console.log("Firebase App initialized successfully!");
-console.log("Gemini API Key is available:", geminiApiKey ? "Yes" : "No");

@@ -6,28 +6,9 @@
 - Authenticate Firebase CLI (only needed once):  
   `firebase login`
 
-### Step 1: Provide API Keys
+### Step 1: API Keys
 
-This app uses both a **Firebase Web API key** and a **Gemini API key** (from Google AI).
-
-1. Copy the example config file:
-   ```bash
-   cp src/config.local.js.example src/config.local.js
-   ```
-
-2. Paste your API keys inside `src/config.local.js`:
-   ```js
-   export const firebaseConfig = {
-     apiKey: 'YOUR_FIREBASE_API_KEY',
-     authDomain: '...',
-     projectId: '...',
-     ...
-   };
-
-   export const geminiApiKey = 'YOUR_GEMINI_API_KEY';
-   ```
-
-> ⚠️ `src/config.local.js` is ignored by Git. **Do not commit** real API keys.
+There are no keys to set up. Gemini calls go through **Firebase AI Logic**, so the Gemini key stays on Google's side and never reaches the browser. The Firebase config and reCAPTCHA site key in `public/main.js` are public by design.
 
 ---
 
@@ -41,12 +22,19 @@ This app uses both a **Firebase Web API key** and a **Gemini API key** (from Goo
 2. Visit the site:  
    [http://localhost:5000](http://localhost:5000)
 
+3. Register a debug token (once per browser):  
+   App Check blocks Gemini calls from localhost and PR previews until I register that browser.
+   - Open the browser console and copy the **App Check debug token**.
+   - In the Firebase console, go to **App Check > Apps**, open the app's three-dot menu, and choose **Manage debug tokens**.
+   - Add the token and reload the page.
+
+> ⚠️ Debug tokens bypass App Check. **Do not commit or share** them.
+
 ---
 
 ### Step 3: Test Hosted Version (End User View)
 
-> This version is deployed to Firebase Hosting and **does not use hardcoded keys**.  
-> It may prompt for user-supplied API keys in the future.
+> This version is deployed to Firebase Hosting. App Check verifies visitors with reCAPTCHA, so no debug token is needed.
 
 🔗 [https://dialecto-2e045.web.app](https://dialecto-2e045.web.app)
 
@@ -57,13 +45,7 @@ This app uses both a **Firebase Web API key** and a **Gemini API key** (from Goo
 To run locally without Docker:
 
 ```bash
-# Set up config
-cp src/config.local.js.example src/config.local.js
-# Paste your keys
-
-# Build and run
 npm install
-npm run build:local
 npm start
 ```
 
@@ -88,17 +70,15 @@ npm start
 ├── Dockerfile
 ├── entrypoint.sh
 ├── firebase.json
+├── firestore.rules
 ├── firebase-debug.log
 ├── firestore-debug.log
 ├── node_modules/
 ├── package.json
 ├── package-lock.json
 ├── public/
-│   ├── config.js             # Auto-generated, ignored
+│   ├── app.js
 │   ├── index.html
 │   └── main.js
-├── src/
-│   ├── config.local.js       # Your real keys (gitignored)
-│   └── config.local.js.example
 └── README.md
 ```

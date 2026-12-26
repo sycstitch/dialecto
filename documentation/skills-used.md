@@ -14,7 +14,7 @@ Dialecto is a specialized language translator with an initial focus on Dominican
 * **End-to-End Automation:** Established a complete CI/CD pipeline using **GitHub Actions**.
     * **Preview Deployments:** Automatically deploys every Pull Request to a unique, shareable preview URL for testing and review.
     * **Production Deployments:** Automatically deploys the application to the live production environment upon merging to the `main` branch.
-* **Secrets Management:** Implemented secure handling of sensitive API keys using **GitHub Repository Secrets**, ensuring secrets are never exposed in source code and are safely injected into the application only during the build process.
+* **Secrets Management:** Moved the Gemini API key out of the browser. The key was originally injected at build time from **GitHub Repository Secrets**, which kept it out of source control but still shipped it to every visitor. Gemini calls now go through **Firebase AI Logic**, which keeps the key server-side, and **Firebase App Check** with reCAPTCHA Enterprise verifies each request.
 
 ### 2. Version Control & Collaboration Workflow
 

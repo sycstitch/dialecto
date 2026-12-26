@@ -4,9 +4,6 @@
 # This command ensures that if any command fails, the script will exit immediately.
 set -e
 
-echo "Running build script to generate config..."
-npm run build
-
 echo "Starting Firebase emulators..."
 
 # This is the magic line.

@@ -190,3 +190,25 @@ This patch fixes a critical 401 authentication error occurring when translations
 **Note:** API keys remain placeholders (`apiKey = ""`). Deployers must provide valid keys to enable translation and analysis features.
 
 </details>
+
+
+
+
+
+<details>
+<summary><strong>Version 1.3</strong> – Gemini Key Moved Out of the Browser</summary>
+
+### 1. Overview
+
+This version restores the live demo after Google retired `gemini-2.0-flash` and removes the Gemini API key from the browser.
+
+### 2. Key Changes
+
+- **Model**: Switched to `gemini-3.5-flash-lite`, set in one constant in `public/app.js`
+- **Firebase AI Logic**: Translation and analysis requests go through Firebase, which holds the Gemini key
+- **App Check**: reCAPTCHA Enterprise verifies visitors, and each Gemini request uses a one-time token
+- **Firestore Rules**: Users can read and add only their own translations
+- **Firebase SDK**: Upgraded from 10.12.2 to 13.5.1
+- **Build**: Removed `config.js` and the step that generated it
+
+</details>
