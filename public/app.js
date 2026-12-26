@@ -11,6 +11,11 @@ import { collection, addDoc, query, getDocs, serverTimestamp, limit, onSnapshot 
 const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "AIzaSyCz-sA41iUE-lh2rzL9cG3bzm4AOiDHCYA", authDomain: "dialecto-2e045.firebaseapp.com", projectId: "dialecto-2e045" };
 const appId = typeof __app_id !== 'undefined' ? __app_id : '1:210434286453:web:7ffe575f1ef7074c4f293c';
 
+// --- Gemini Configuration ---
+// Google retires models regularly. Check https://ai.google.dev/gemini-api/docs/deprecations if calls start returning 404.
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiApiKey}`;
+
 // --- User Initialization ---
 let userId;
 
@@ -156,9 +161,8 @@ async function handleTranslation() {
     try {
         const prompt = `Translate the following text from ${fromLanguage} to ${toLanguage}. Provide only the translation, without any additional explanations or context. Text to translate: "${textToTranslate}"`;
         const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`;
 
-        const response = await fetch(apiUrl, {
+        const response = await fetch(GEMINI_API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -300,9 +304,8 @@ async function getAnalysisFromLLM(history, sourceLang, targetLang) {
             responseSchema: schema
         }
     };
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`;
 
-    const response = await fetch(apiUrl, {
+    const response = await fetch(GEMINI_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

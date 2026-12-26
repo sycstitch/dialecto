@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in user (anonymous included) can read and add to their own history.
+    // Everything else is denied by default, including edits and deletes, which the app doesn't use.
+    match /artifacts/{appId}/users/{userId}/translations/{translationId} {
+      allow read, create: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
