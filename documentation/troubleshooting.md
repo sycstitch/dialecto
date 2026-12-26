@@ -142,6 +142,7 @@ When something goes wrong on a web page, the first step is always to open the br
 * **Problem**: Translating shows `This browser couldn't be verified with the translation service`, but the live site works.
 * **Root Cause**: App Check only accepts reCAPTCHA from the production domains. Localhost and previews use a debug token, which has to be registered first.
 * **Solution**: Copy the debug token from the browser console and add it in the Firebase console under **App Check > Apps > Manage debug tokens**, then reload. Each PR preview has its own address, so it gets a new token.
+* **Also happens when**: I delete a preview's debug token and then visit that preview again. I hit this after cleaning up my keys and tokens. The production site still worked, so App Check was doing its job: the preview no longer had a registered token. To keep testing a preview, register its token again.
 
 #### **Gemini API Key Visible in the Live Site**
 * **Keywords**: `Firebase`, `CI/CD`, `Application`
