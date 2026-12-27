@@ -4,13 +4,13 @@ This document outlines the development process, technical architecture, and trou
 
 ## Project Summary
 
-Dialecto is a language translator that also serves as a language-learning assistant. My goal is to add real support for dialects such as AAVE and Dominican Spanish; today, any dialect handling comes from the Gemini model itself. The application is built on the Firebase platform and is designed from the ground up using modern, professional development practices, including containerization with Docker and a CI/CD pipeline for automated preview and production deployment.
+Dialecto is a language translator that also serves as a language-learning assistant. My goal is to add real support for dialects such as AAVE and Dominican Spanish; today, any dialect handling comes from the Gemini model itself. The application is built on the Firebase platform and is designed from the ground up using modern, professional development practices, including a CI/CD pipeline for automated preview and production deployment.
 
 ## Key Accomplishments & Skills Demonstrated
 
 ### 1. DevOps & CI/CD (Continuous Integration/Continuous Deployment)
 
-* **Containerization:** Containerized the entire Firebase local development environment using **Docker** and **Docker Compose**. This ensures a consistent, reproducible environment for any developer, eliminating "it works on my machine" issues.
+* **Right-Sizing the Tooling:** I containerized local development with **Docker** and **Docker Compose**, then removed it. The app is a static front end with Firebase doing the backend work, so `npm install` and `npm start` are enough to run it.
 * **End-to-End Automation:** Established a complete CI/CD pipeline using **GitHub Actions**.
     * **Preview Deployments:** Automatically deploys every Pull Request to a unique, shareable preview URL for testing and review.
     * **Production Deployments:** Automatically deploys the application to the live production environment upon merging to the `main` branch.
@@ -33,12 +33,13 @@ Dialecto is a language translator that also serves as a language-learning assist
 
 ### 4. Technical Deep Dive: A Troubleshooting Case Study
 
-This project involved systematically diagnosing and resolving a series of complex, layered issues. A key example was troubleshooting the Docker container's startup sequence.
+I used to run local development in Docker, and getting the container to stay up took a chain of fixes. I've since removed Docker from this project, but the debugging still applies.
 
-* **Situation:** After initial setup, the Docker container, which was intended to run a persistent server, would exit immediately after starting. This manifested with three different exit codes over the course of the investigation: `0`, `1`, and `127`.
-* **Task:** Diagnose the root cause of each unexpected exit and implement a stable, production-quality startup sequence.
+* **Situation:** The container was meant to run a persistent server, but it exited right after starting, with three different exit codes over the course of the investigation: `0`, `1`, and `127`.
+* **Task:** Find the cause of each exit and get a stable startup sequence.
 * **Action:**
-    1.  **Exit Code 0 (Success):** Diagnosed that the container was running a short-lived command (`npm run build`) instead of the long-running server process. The immediate fix was to chain the commands: `CMD npm run build && firebase emulators:start`.
-    2.  **Linter Warning & Exit Code 1 (`SyntaxError`):** The new `CMD` triggered a linter warning about improper OS signal handling. Implementing the recommended fix (`entrypoint.sh` script) revealed a new error: the `node` image's default entrypoint was trying to run the shell script as JavaScript. **Resolved** by explicitly overriding the `ENTRYPOINT` in the Dockerfile to use a shell interpreter: `ENTRYPOINT ["sh", "./entrypoint.sh"]`.
-    3.  **Exit Code 127 (`command not found`):** With the script now running in a proper shell, the `firebase` command itself could not be found. **Resolved** by adding the local `node_modules/.bin` directory to the container's `PATH` environment variable (`ENV PATH ...`), a standard practice for Node.js containers.
-* **Result:** The final outcome is a production-quality, containerized environment that starts reliably every time. The final solution is not only stable but also follows Docker best practices by handling OS signals gracefully for clean shutdowns, ensuring a professional and efficient local development experience.
+    1.  **Exit Code 0 (Success):** The container was running a short-lived command (`npm run build`) instead of the long-running server process. I chained the commands: `CMD npm run build && firebase emulators:start`.
+    2.  **Linter Warning & Exit Code 1 (`SyntaxError`):** The new `CMD` triggered a linter warning about OS signal handling. Moving to an `entrypoint.sh` script exposed a new error: the `node` image's default entrypoint was running the shell script as JavaScript. I overrode it with `ENTRYPOINT ["sh", "./entrypoint.sh"]`.
+    3.  **Exit Code 127 (`command not found`):** The shell couldn't find the `firebase` command, so I added `node_modules/.bin` to the container's `PATH`.
+* **Result:** The container stayed up and shut down cleanly on OS signals.
+* **What I learned:** A reproducible environment has to be worth its upkeep. This project has very little to reproduce, so the simpler setup is the better one.
