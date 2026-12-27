@@ -6,7 +6,6 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-20.x-green?style=for-the-badge&logo=node.js&logoColor=white)
 ![Gemini AI](https://img.shields.io/badge/Gemini%20AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 [![CI/CD](https://img.shields.io/github/actions/workflow/status/sycstitch/dialecto/firebase-hosting-merge.yml?branch=main&style=for-the-badge&label=CI%2FCD)](https://github.com/sycstitch/dialecto/actions/workflows/firebase-hosting-merge.yml)
 ![Firebase](https://img.shields.io/badge/Firebase-Deployed-orange?style=for-the-badge&logo=firebase&logoColor=white)
 
@@ -60,10 +59,7 @@ More detail: [skills used](documentation/skills-used.md), [troubleshooting log](
 ## 🧪 Run the App (Local Development)
 
 ### Prerequisites
-- Install [Firebase CLI](https://firebase.google.com/docs/cli):  
-  `npm install -g firebase-tools`
-- Authenticate Firebase CLI (only needed once):  
-  `firebase login`
+- Node.js 20 or newer
 
 ### Step 1: API Keys
 
@@ -71,13 +67,14 @@ There are no keys to set up. Gemini calls go through **Firebase AI Logic**, so t
 
 ---
 
-### Step 2: Run with Docker (Recommended)
+### Step 2: Run the App
 
 The page runs locally, but sign-in, history and Gemini calls still go to the live Firebase project.
 
-1. Build and run the container:
+1. Install the dependencies and start the server:
    ```bash
-   docker-compose up
+   npm install
+   npm start
    ```
 
 2. Visit the site:  
@@ -93,15 +90,6 @@ The page runs locally, but sign-in, history and Gemini calls still go to the liv
 
 ---
 
-## 🛠 Developer Notes
-
-To run locally without Docker:
-
-```bash
-npm install
-npm start
-```
-
 ## 📁 Project Structure
 
 ```
@@ -113,9 +101,6 @@ npm start
 │   ├── app.js             # translation, history and analysis
 │   ├── index.html
 │   └── main.js            # Firebase setup
-├── Dockerfile
-├── docker-compose.yml
-├── entrypoint.sh
 ├── firebase.json
 ├── firestore.rules
 └── package.json

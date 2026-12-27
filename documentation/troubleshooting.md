@@ -13,13 +13,7 @@ When something goes wrong on a web page, the first step is always to open the br
     * **File Loading Errors:** Confirm that all assets (`.js`, `.css`) are being downloaded correctly. A `404 Not Found` here for a critical file can break the page.
     * **Pro Tip: Disable Cache.** While developing, always check the "Disable cache" box in the Network tab to ensure you're testing your latest code.
 
-#### **Docker Troubleshooting Tips**
-* **Check the container logs first.** The answer to why a container failed is almost always in its logs. Run `docker-compose logs` or check the Docker Desktop UI.
-* **Think about the container's environment.** Remember the container is a separate computer. It has its own operating system, file system, and installed software. Your local machine's setup (like having Java installed) does not affect the container unless you explicitly configure it in the `Dockerfile`.
-* **Rebuild when you change configuration.** If you change the `Dockerfile`, `entrypoint.sh`, or copy a new file like `.firebaserc`, you must rebuild the image for the changes to take effect: `docker-compose up --build`.
-
 #### **Firebase Troubleshooting Tips**
-* **Host vs. Container:** Differentiate between `firebase-tools` on your host machine (for `firebase login`, `firebase init`) and the version inside your Docker container (for running emulators). They are separate and both may need to be configured.
 * **Emulators vs. Production:** The local emulators are great for development but are not the same as the live production services. Security rules, database state, and configurations can differ.
 * **Check Status Pages:** If you suspect a widespread outage, check the official [Firebase Status Dashboard](https://status.firebase.google.com/).
 
@@ -32,17 +26,18 @@ When something goes wrong on a web page, the first step is always to open the br
 * [**HTTP Status Codes (MDN)**](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status): A clear, readable reference for what different HTTP codes mean.
 * [**Official HTTP Specification (RFC 9110)**](https://httpwg.org/specs/rfc9110.html): The highly detailed, technical specification for the HTTP protocol.
 * [**Firebase Documentation**](https://firebase.google.com/docs): The official source for all Firebase products.
-* [**Docker Documentation**](https://docs.docker.com/): Official documentation for Docker commands and concepts.
 * [**Git Documentation**](https://git-scm.com/doc): The official reference manual for Git.
 * [**GitHub Docs**](https://docs.github.com/en): Guides for everything related to GitHub, including Actions and Pull Requests.
 * [**npm Docs**](https://docs.npmjs.com/): Documentation for the Node Package Manager.
 
 ### **Docker: Container & Environment Errors**
 
+> I removed Docker from this project and run it with `npm start` now. I kept these entries as a record of what I ran into.
+
 ---
 
 #### **Port :5000 Already in Use (macOS)**
-* **Keywords**: `Docker`, `macOS`
+* **Keywords**: `Docker`, `macOS` (port 5000 can also clash with `npm start`)
 * **Problem**: `docker: Error response from daemon... address already in use`
 * **Root Cause**: Another process on the host machine, often Apple's native AirPlay Receiver service (`ControlCe`), is already bound to port 5000.
 * **Solution**:
@@ -87,7 +82,7 @@ When something goes wrong on a web page, the first step is always to open the br
 * **Keywords**: `Firebase`, `Emulators`, `Docker`
 * **Problem**: `unknown option '--host'` when starting emulators.
 * **Root Cause**: The `firebase emulators:start` command doesn't accept a `--host` flag directly. This flag must be configured in `firebase.json`.
-* **Solution**: In `firebase.json`, define the host and port for the emulators you are using. Then, use the simple `CMD ["firebase", "emulators:start"]` in your `Dockerfile`.
+* **Solution**: In `firebase.json`, define the host and port for the emulators you are using. Then start them with plain `firebase emulators:start`.
     ```json
     {
       "emulators": {
@@ -100,7 +95,7 @@ When something goes wrong on a web page, the first step is always to open the br
 #### **`zsh: command not found: firebase`**
 * **Keywords**: `Firebase`, `CLI`
 * **Problem**: The `firebase` command cannot be found in the terminal on the host machine.
-* **Root Cause**: `firebase-tools` is installed inside the Docker container for the application to use, but it has not been installed globally on the host machine for project management.
+* **Root Cause**: `firebase-tools` is a local dependency of this project (or, when I used Docker, installed only inside the container), so the terminal can't find it globally.
 * **Solution**: Install `firebase-tools` globally on your host machine: `npm install -g firebase-tools`.
 
 #### **Unsupported engine on npm install**
@@ -112,13 +107,13 @@ When something goes wrong on a web page, the first step is always to open the br
 #### **Cannot Start Emulator Without Project**
 * **Keywords**: `Firebase`, `Emulators`, `Docker`
 * **Problem**: `Error: Cannot start the Authentication Emulator without a project`.
-* **Root Cause**: The Firebase Emulators running inside the container do not know which Firebase project they are associated with. This link is created by a `.firebaserc` file.
-* **Solution**: Run `firebase init` on the host machine. Choose "Use an existing project" and select the correct project. Decline to overwrite any existing files. This will generate the `.firebaserc` file, which must then be copied into the Docker image by rebuilding (`docker-compose up --build`).
+* **Root Cause**: The Firebase Emulators do not know which Firebase project they are associated with. This link is created by a `.firebaserc` file.
+* **Solution**: Run `firebase init` on the host machine. Choose "Use an existing project" and select the correct project. Decline to overwrite any existing files. This will generate the `.firebaserc` file.
 
 #### **Live Site Not Found**
 * **Keywords**: `Firebase`, `Hosting`
 * **Problem**: Visiting the live URL (e.g., `your-project.web.app`) shows a "Site Not Found" page.
-* **Root Cause**: `docker-compose up` only starts the emulators on your local machine; it does not deploy the site to the internet.
+* **Root Cause**: `npm start` only starts a server on your local machine; it does not deploy the site to the internet.
 * **Solution**: The live site will only work after a successful deployment. With a CI/CD pipeline, this is achieved by merging a Pull Request to the `main` branch, which triggers the deployment action.
 
 ### **GitHub & Git: CI/CD and Workflow Errors**
@@ -155,7 +150,7 @@ When something goes wrong on a web page, the first step is always to open the br
 ---
 
 #### **MIME Type Mismatch Error**
-* **Keywords**: `Git`, `Docker`, `Application`
+* **Keywords**: `Git`, `Application`
 * **Problem**: `Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html"`.
 * **Root Cause**: This happens when a script in `index.html` tries to `import` another file (e.g., `import './config.js'`). The browser asks the server for that file, but the server can't find it in its public directory. As a fallback, the server sends the `index.html` page instead. The browser receives HTML when it expected JavaScript and throws the error.
 * **Solution**: Ensure the file being imported exists in the correct public-facing directory where the server can find it. For local development, this may involve creating a build script (e.g., `npm run build:local`) that copies a private, git-ignored file into the public directory at runtime.
